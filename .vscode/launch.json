@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:line learner app}",
+            "name": "Debug LineLearner",
+            "target": "LineLearner",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug LineLearner"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:line learner app}",
+            "name": "Release LineLearner",
+            "target": "LineLearner",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release LineLearner"
+        }
+    ]
+}

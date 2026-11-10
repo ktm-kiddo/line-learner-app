@@ -1,0 +1,54 @@
+import SwiftUI
+import LineLearnerCore
+
+/// The whole app, for the iOS app target to show: the library, and a script once opened.
+/// Files opened from AirDrop, Files or Mail arrive through `onOpenURL` and are imported.
+public struct LineLearnerRootView: View {
+    @State private var model = PhoneModel()
+
+    public init() {}
+
+    public var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.path) {
+            LibraryView()
+                .navigationDestination(for: UUID.self) { ScriptView(scriptID: $0) }
+        }
+        .environment(model)
+        .onOpenURL { model.open($0) }
+        .overlay {
+            if let importing = model.importing { ImportingOverlay(importing: importing) }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.importing)
+        .alert(model.notice?.title ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }),
+               presenting: model.notice) { _ in
+            Button("OK") {}
+        } message: { notice in
+            Text(notice.message)
+        }
+    }
+}
+
+private struct ImportingOverlay: View {
+    let importing: PhoneModel.Importing
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.black.opacity(0.25)).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text("Adding “\(importing.name)”")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                ProgressView(value: importing.progress)
+                    .frame(width: 220)
+                Text("Unpacking the voices…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(24)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(32)
+        }
+        .transition(.opacity)
+    }
+}

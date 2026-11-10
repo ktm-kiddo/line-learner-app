@@ -1,0 +1,562 @@
+import Foundation
+import Observation
+import LineLearnerCore
+
+/// Runs a rehearsal: walks the planned steps, speaks partner lines, and — in Perform mode —
+/// hands the floor to the actor, listens, and decides when they've finished.
+///
+/// A line is finished when the first of these happens:
+/// 1. The actor reaches the last words of the line and pauses briefly.
+/// 2. The actor gets nearly to the end and then stays silent longer than the silence timeout.
+///    A pause in the middle of a line is thinking time: it earns a prompt, and only a long
+///    silence after that ends the line (see `LineEnding`).
+/// 3. The actor presses ✓ (Return). ✕ (Esc) skips.
+@Observable
+final class RehearsalEngine {
+    enum Phase: Equatable {
+        case idle, preparing, speaking, gap, pause, listening, reviewing, finished
+    }
+
+    // MARK: Observable state
+    private(set) var phase: Phase = .idle
+    private(set) var scriptID: UUID?
+    private(set) var currentBlockID: UUID? {
+        didSet { if let scriptID, let currentBlockID, currentBlockID != oldValue { onCursorMove?(scriptID, currentBlockID) } }
+    }
+    /// Told whenever the cursor lands on a new line, so the app can reopen there next time.
+    @ObservationIgnored var onCursorMove: ((_ scriptID: UUID, _ blockID: UUID) -> Void)?
+    private(set) var speaker: Speaker?
+    private(set) var live: LineMatcher.Result?
+    private(set) var results: [UUID: LineMatcher.Result] = [:]
+    private(set) var hint: String?
+    /// Script words revealed by the current hint (indices into the line's words).
+    private(set) var hintRange: Range<Int>?
+    private(set) var errorMessage: String?
+    private(set) var progress: (done: Int, total: Int) = (0, 0)
+
+    var mode: RehearsalMode = .listen { didSet { if oldValue != mode { replan() } } }
+    /// Session toggles (not persisted): drill cues only, leave gaps for my lines in Listen.
+    var cueDrill = false { didSet { if oldValue != cueDrill { replan() } } }
+    var silenceMyLines = false { didSet { if oldValue != silenceMyLines { replan() } } }
+
+    /// Options changed (mode, cast, toggles, edits): rebuild the plan from the current line.
+    func replan() {
+        guard let scriptID else { return }
+        if isActive {
+            begin(scriptID: scriptID, from: currentBlockID)
+        } else {
+            let block = currentBlockID
+            steps = []
+            currentBlockID = block
+        }
+    }
+
+    /// A run is in progress (speaking, listening, or between lines).
+    private(set) var isActive = false
+    var isListening: Bool { phase == .listening }
+
+    // MARK: Dependencies
+    let player = ClipPlayer()
+    let listener = SpeechListener()
+    @ObservationIgnored private let store: ScriptStore
+    @ObservationIgnored private let voices: VoiceService
+    @ObservationIgnored private let settings: AppSettings
+
+    // MARK: Run state
+    @ObservationIgnored private var steps: [RehearsalStep] = []
+    @ObservationIgnored private var stepIndex = 0
+    @ObservationIgnored private var runTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingCommand: Command?
+    @ObservationIgnored private var hintLevel = 0
+    /// With the microphone left open into the next line: how many words of each recogniser's
+    /// transcript the line just finished used up. nil: all of them.
+    @ObservationIgnored private var carriedWords: [Int]?
+    /// The block range this run is limited to ("Rehearse This Scene"); kept across replans,
+    /// resumes and jumps within it.
+    @ObservationIgnored private var runRange: Range<Int>?
+
+    private enum Command { case finish, skip }
+
+    init(store: ScriptStore, voices: VoiceService, settings: AppSettings) {
+        self.store = store
+        self.voices = voices
+        self.settings = settings
+    }
+
+    // MARK: Transport
+
+    /// Starts a new run at a block. `range` limits it to e.g. one scene. Feedback from earlier runs
+    /// is cleared, so lines you performed before are hidden again in memory mode.
+    func start(scriptID: UUID, from blockID: UUID? = nil, range: Range<Int>? = nil) {
+        runRange = range
+        results = [:]
+        begin(scriptID: scriptID, from: blockID)
+    }
+
+    /// Moving to another script ends the previous one's scene limit and feedback.
+    private func switchScript(to scriptID: UUID) {
+        if scriptID != self.scriptID { runRange = nil; results = [:] }
+    }
+
+    /// (Re)plans and plays, keeping the current run's range.
+    private func begin(scriptID: UUID, from blockID: UUID?) {
+        guard prepare(scriptID: scriptID, from: blockID, range: runRange) else { return }
+        launch()
+    }
+
+    /// Plans the run and positions the cursor without starting playback.
+    @discardableResult
+    private func prepare(scriptID: UUID, from blockID: UUID?, range: Range<Int>?) -> Bool {
+        let resumeFrom = currentBlockID
+        let wasFinished = phase == .finished
+        stop()
+        guard let script = store.script(scriptID) else { return false }
+        errorMessage = nil
+        if mode == .perform && script.myCharacterIDs.isEmpty {
+            errorMessage = "Choose the character you're playing first."
+            return false
+        }
+        self.scriptID = scriptID
+        steps = RehearsalPlanner.steps(for: script, options: options(for: script), blockRange: range)
+        stepIndex = 0
+        if let blockID, let target = script.index(ofBlock: blockID) {
+            stepIndex = steps.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) >= target } ?? steps.count
+        } else if range == nil, let current = resumeFrom, !wasFinished, let target = script.index(ofBlock: current) {
+            stepIndex = steps.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) >= target } ?? 0
+        }
+        guard stepIndex < steps.count else {
+            errorMessage = mode == .perform ? "Nothing to rehearse from here." : nil
+            return false
+        }
+        currentBlockID = steps[stepIndex].blockID
+        progress = (stepIndex, steps.count)
+        return true
+    }
+
+    func togglePlayPause(for scriptID: UUID) {
+        if isActive { pause() } else { resume(scriptID) }
+    }
+
+    func resume(_ scriptID: UUID) {
+        switchScript(to: scriptID)
+        if self.scriptID == scriptID, !steps.isEmpty, stepIndex < steps.count, phase != .finished {
+            launch()
+        } else if phase == .finished && self.scriptID == scriptID {
+            // After the curtain call, Play runs the same scene (or play) again from the top.
+            results = [:]
+            begin(scriptID: scriptID, from: nil)
+        } else {
+            begin(scriptID: scriptID, from: currentBlockID)
+        }
+    }
+
+    func pause() {
+        runTask?.cancel()
+        runTask = nil
+        isActive = false
+        player.stop()
+        listener.stop()
+        phase = .idle
+    }
+
+    func stop() {
+        pause()
+        steps = []
+        stepIndex = 0
+        live = nil
+        hint = nil
+        hintRange = nil
+        speaker = nil
+        errorMessage = nil
+        progress = (0, 0)
+    }
+
+    func next(in scriptID: UUID) { move(by: 1, in: scriptID) }
+    func previous(in scriptID: UUID) { move(by: -1, in: scriptID) }
+
+    /// Moves the cursor to a block (or the first line after it); keeps playing if a run was in progress.
+    func jump(to blockID: UUID, in scriptID: UUID) {
+        switchScript(to: scriptID)
+        if let range = runRange, let index = store.script(scriptID)?.index(ofBlock: blockID), !range.contains(index) { runRange = nil }
+        if isActive {
+            begin(scriptID: scriptID, from: blockID)
+        } else {
+            prepare(scriptID: scriptID, from: blockID, range: runRange)
+        }
+    }
+
+    private func move(by delta: Int, in scriptID: UUID) {
+        // Nothing planned yet (just opened, or edited): plan from the cursor first.
+        switchScript(to: scriptID)
+        if steps.isEmpty || self.scriptID != scriptID {
+            let wasActive = isActive
+            guard prepare(scriptID: scriptID, from: self.scriptID == scriptID ? currentBlockID : nil, range: runRange) else { return }
+            if wasActive { launch() }
+        }
+        guard !steps.isEmpty else { return }
+        let wasActive = isActive
+        pause()
+        stepIndex = max(0, min(steps.count - 1, stepIndex + delta))
+        currentBlockID = steps[stepIndex].blockID
+        progress = (stepIndex, steps.count)
+        if wasActive { launch() }
+    }
+
+    // MARK: Actor controls
+
+    func finishLine() { if phase == .listening { pendingCommand = .finish } }
+    func skipLine() { if phase == .listening { pendingCommand = .skip } else if let scriptID { next(in: scriptID) } }
+
+    func requestHint() {
+        guard phase == .listening, let scriptID, let block = currentBlock(in: scriptID) else { return }
+        hintLevel += 1
+        let words = LineMatcher(line: block.spokenText).expected
+        let from = min(live?.reached ?? 0, words.count)
+        let text = Prompter.hint(for: words, from: from, level: hintLevel)
+        guard !text.isEmpty else { return } // every word already reached: nothing left to prompt
+        hint = text
+        hintRange = from..<min(words.count, from + hintLevel * 3)
+    }
+
+    // MARK: Loop
+
+    private func launch() {
+        runTask?.cancel()
+        isActive = true
+        errorMessage = nil
+        if mode == .perform { SpeechListener.prepare(localeIdentifier: settings.recognitionLocale) }
+        runTask = Task { [weak self] in
+            await self?.run()
+        }
+    }
+
+    private func run() async {
+        // The microphone is still open from the line before, and how long a pause it skipped.
+        var micOpen = false
+        var heldPause = 0.0
+        while stepIndex < steps.count, !Task.isCancelled {
+            guard let scriptID, let script = store.script(scriptID) else { break }
+            let step = steps[stepIndex]
+            currentBlockID = step.blockID
+            progress = (stepIndex, steps.count)
+            prefetch(after: stepIndex, in: script)
+
+            // Your next line follows with only scripted pauses between: the microphone stays open
+            // into it, and you hold the pause yourself.
+            var runOn: (index: Int, pause: Double)?
+            do {
+                switch step.action {
+                case .speak(let who, let text, let direction):
+                    speaker = who
+                    try await speak(voices.requests(for: who, text: text, direction: direction, in: script))
+                case .gap(let seconds):
+                    speaker = nil
+                    phase = .gap
+                    try await Task.sleep(for: .seconds(seconds / settings.playbackRate))
+                case .pause(let seconds):
+                    speaker = nil
+                    phase = .pause
+                    try await Task.sleep(for: .seconds(seconds * settings.pauseScale / settings.playbackRate))
+                case .perform:
+                    speaker = nil
+                    let next = RehearsalPlanner.runOn(after: stepIndex, in: steps)
+                    let carried = micOpen
+                    micOpen = false
+                    let nextBlock = next.flatMap { n in script.blocks.first { $0.id == steps[n.index].blockID } }
+                    micOpen = try await perform(step.blockID, in: script, micOpen: carried, runsOnInto: nextBlock, hold: heldPause)
+                    if micOpen { runOn = next }
+                }
+                if let runOn {
+                    stepIndex = runOn.index
+                    heldPause = runOn.pause * settings.pauseScale / settings.playbackRate
+                    continue
+                }
+                heldPause = 0
+                // A scripted pause is itself the gap; don't stack another on top.
+                if case .pause = step.action {} else {
+                    try await Task.sleep(for: .seconds(settings.lineGap / settings.playbackRate))
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            stepIndex += 1
+        }
+        guard !Task.isCancelled else { return }
+        progress = (steps.count, steps.count)
+        phase = .finished
+        speaker = nil
+        runTask = nil
+        isActive = false
+    }
+
+    /// Plays one or more voices; if a cloud voice fails, falls back to Apple so the run continues.
+    private func speak(_ requests: [SpeechRequest]) async throws {
+        guard !requests.isEmpty else { return }
+        if requests.contains(where: { voices.cachedURL(for: $0) == nil }) { phase = .preparing }
+        var urls: [URL] = []
+        var rates: [Double] = []
+        for request in requests {
+            do {
+                urls.append(try await voices.clip(for: request))
+                rates.append(request.playbackRate)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Paused or stopped while this was rendering: don't report into whatever runs next.
+                try Task.checkCancellation()
+                errorMessage = "\(request.voice.displayName): \(error.localizedDescription) Using an Apple voice instead."
+                let apple = await voices.loadVoices(AppleSpeechProvider.providerID).first
+                var fallback = request
+                fallback.voice = VoiceSelection(providerID: AppleSpeechProvider.providerID, voiceID: apple?.id ?? "", displayName: apple?.name ?? "Apple")
+                urls.append(try await voices.clip(for: fallback))
+                rates.append(fallback.playbackRate)
+            }
+        }
+        // Speed changes are made offline in top quality; playback itself never stretches audio.
+        var playable: [URL] = []
+        for (url, rate) in zip(urls, rates) { playable.append(try await voices.playable(url, rate: rate * settings.playbackRate)) }
+        try Task.checkCancellation()
+        phase = .speaking
+        player.levelVoices = settings.levelVoices
+        player.trimSilence = settings.trimSilence
+        try await player.play(playable)
+    }
+
+    private func prefetch(after index: Int, in script: Script) {
+        let upcoming = steps.dropFirst(index + 1).prefix(4)
+        let requests = upcoming.flatMap { step -> [SpeechRequest] in
+            if case .speak(let who, let text, let direction) = step.action {
+                return voices.requests(for: who, text: text, direction: direction, in: script)
+            }
+            return []
+        }
+        voices.prefetch(requests, speed: settings.playbackRate)
+    }
+
+    // MARK: Perform a line
+
+    /// Listens for one of your lines. `micOpen`: the microphone is still on from your line before
+    /// (`hold` seconds of scripted pause skipped between them). `runsOnInto`: your next line
+    /// follows on, so the microphone is left open for it. Returns whether it was.
+    private func perform(_ blockID: UUID, in script: Script, micOpen: Bool = false, runsOnInto next: Block? = nil, hold: Double = 0) async throws -> Bool {
+        guard let block = script.blocks.first(where: { $0.id == blockID }), case let matcher = LineMatcher(line: block.spokenText), !matcher.isEmpty else {
+            listener.stop()
+            return false
+        }
+
+        hintLevel = 0
+        hint = nil
+        hintRange = nil
+        pendingCommand = nil
+        live = matcher.match("")
+
+        let granted = await listener.requestAccess()
+        try Task.checkCancellation() // paused while a permission prompt was up
+        guard granted else {
+            if case .denied(let why) = listener.access { errorMessage = why }
+            try await waitForManualAdvance()
+            return false
+        }
+
+        let runsOn = next != nil
+        var attempts = 0
+        var carried = micOpen && listener.isListening
+        while true {
+            try Task.checkCancellation()
+            if carried {
+                // No chime: you're still going.
+                listener.startNextLine(after: carriedWords)
+            } else {
+                if settings.playChime { Chime.yourTurn() }
+                try await Task.sleep(for: .milliseconds(120)) // let the chime clear the mic
+                let vocabulary = matcher.vocabulary + (next.map { LineMatcher(line: $0.spokenText).vocabulary } ?? []) + script.characters.map { $0.displayName }
+                try listener.start(localeIdentifier: settings.recognitionLocale, contextualStrings: vocabulary)
+            }
+            carriedWords = nil
+            phase = .listening
+
+            var tracker = LineTracker(matcher: matcher)
+            let outcome = try await listen(&tracker, runsOn: runsOn, hold: carried ? hold : 0)
+            carried = false
+            guard outcome != .skipped else {
+                if !runsOn { listener.stop() }
+                live = nil
+                return runsOn && listener.isListening
+            }
+            // Not word perfect: the recognisers may still be holding the last words back.
+            if !(runsOn && outcome == .completed), tracker.result.words.contains(where: { !$0.isCorrect }) {
+                await listener.settle()
+                try Task.checkCancellation()
+                tracker.hear(heard(for: matcher))
+            }
+            let final = tracker.finish()
+            // Anything said after the line's last word starts the next line.
+            carriedWords = outcome == .completed ? tracker.consumed : nil
+            if !runsOn { listener.stop() }
+
+            // No usable transcript (recognition off, or it heard nothing): judge nothing, rather than score 0.
+            let judged = listener.recognitionAvailable && final.heardCount > 0
+            if judged { results[blockID] = final }
+            live = judged ? final : nil
+            phase = .reviewing
+            let accuracy = judged ? final.accuracy : 1
+            if settings.strictMode, judged, !final.passes(settings.strictThreshold), attempts < 2 {
+                listener.stop()
+                attempts += 1
+                if settings.playChime { Chime.tryAgain() }
+                hint = "Try again"
+                try await Task.sleep(for: .seconds(1.2))
+                hintLevel = 0
+                hint = nil
+                live = matcher.match("")
+                continue
+            }
+            if accuracy >= 0.9, settings.playChime { Chime.lineComplete() }
+            if settings.teachAfterMistake, judged, !final.passes(0.7), let speaker = block.characterID {
+                // Model the line once, in the character's voice, so the right words stick.
+                hint = "Here's how it goes…"
+                listener.stop() // never hear ourselves
+                self.speaker = .character(speaker)
+                try await speak(voices.requests(for: .character(speaker), text: block.spokenText, direction: nil, in: script))
+                self.speaker = nil
+                if settings.sayAgainAfterReplay, attempts < 2 {
+                    // Then you say it back, until it's right or you've had three goes.
+                    attempts += 1
+                    hint = "Now you say it"
+                    try await Task.sleep(for: .seconds(0.8))
+                    hintLevel = 0
+                    hint = nil
+                    hintRange = nil
+                    live = matcher.match("")
+                    continue
+                }
+            }
+            hint = nil
+            hintRange = nil
+            return runsOn && listener.isListening
+        }
+    }
+
+    private enum ListenOutcome { case completed, paused, confirmed, skipped }
+
+    /// `runsOn`: your next line follows straight on, so the line ends at its last word rather than
+    /// waiting for you to stop. `hold`: a scripted pause you're holding first, before prompting.
+    private func listen(_ tracker: inout LineTracker, runsOn: Bool = false, hold: Double = 0) async throws -> ListenOutcome {
+        let started = Date().addingTimeInterval(hold)
+        let ending = LineEnding(silenceTimeout: settings.silenceTimeout, promptDelay: settings.autoHintDelay)
+        var handledLineCalls = 0
+        let scriptedLineWords = tracker.matcher.expected.filter(Self.isLineCall).count
+        var lastWord = Date()
+        var flushed = false
+
+        while true {
+            try await Task.sleep(for: .milliseconds(60))
+            if tracker.hear(heard(for: tracker.matcher)) {
+                let reached = live?.reached ?? 0
+                live = tracker.result
+                lastWord = Date()
+                if tracker.result.reached > reached {
+                    // Moving again: the next time you stall, prompting starts over from there.
+                    hintLevel = 0
+                    if let range = hintRange, tracker.result.reached >= range.upperBound {
+                        hint = nil
+                        hintRange = nil
+                    }
+                }
+            }
+
+            if let command = pendingCommand {
+                pendingCommand = nil
+                return command == .finish ? .confirmed : .skipped
+            }
+
+            // Theatre convention: say "Line!" to be prompted.
+            let lineCalls = (listener.transcripts.map { $0.split(separator: " ").map(String.init).filter(Self.isLineCall).count }.max() ?? 0) - scriptedLineWords
+            if lineCalls > handledLineCalls {
+                handledLineCalls = lineCalls
+                requestHint()
+            }
+
+            var now = LineEnding.Moment(result: tracker.result)
+            now.recognising = listener.recognitionAvailable
+            now.heardSpeech = listener.heardSpeech
+            now.runsOn = runsOn
+            now.elapsed = Date().timeIntervalSince(started)
+            now.silence = listener.silenceDuration
+            now.idle = Date().timeIntervalSince(lastWord)
+            now.prompts = hintLevel
+            // At a pause, have the slower recogniser hand over what it has rather than wait for it.
+            if listener.heardSpeech, now.silence > 0.35 {
+                if !flushed { listener.flush() }
+                flushed = true
+            } else {
+                flushed = false
+            }
+            switch ending.decide(now) {
+            case .done: return .completed
+            case .stopped: return .paused
+            case .prompt: requestHint()
+            case .listen: break
+            }
+        }
+    }
+
+    /// What each recogniser has heard of the line. A "Line!" you call isn't one of its words
+    /// (unless the script says so), so it isn't held against you.
+    private func heard(for matcher: LineMatcher) -> [String] {
+        guard !matcher.expected.contains(where: Self.isLineCall) else { return listener.transcripts }
+        return listener.transcripts.map { $0.split(separator: " ").filter { !Self.isLineCall(String($0)) }.joined(separator: " ") }
+    }
+
+    /// "Line!", "line", "LINE?": the actor asking for a prompt (the scripted word counts too).
+    private static func isLineCall(_ word: String) -> Bool {
+        word.lowercased().filter(\.isLetter) == "line"
+    }
+
+    /// No microphone: show the line state and wait for ✓ / ✕.
+    private func waitForManualAdvance() async throws {
+        phase = .listening
+        while pendingCommand == nil { try await Task.sleep(for: .milliseconds(80)) }
+        pendingCommand = nil
+        live = nil
+    }
+
+    // MARK: Helpers
+
+    /// How a run of this script is planned now: mode, who you're playing, reading and drill settings.
+    func options(for script: Script) -> RehearsalOptions {
+        var o = RehearsalOptions()
+        o.mode = mode
+        o.myCharacters = script.myCharacterIDs
+        o.readStageDirections = settings.readStageDirections
+        o.readSceneHeadings = settings.readSceneHeadings
+        o.cueStyle = cueDrill && mode == .perform ? .cuesOnly(lastWords: settings.cueWords) : .everything
+        o.silenceMyLinesInListen = silenceMyLines
+        return o
+    }
+
+    private func currentBlock(in scriptID: UUID) -> Block? {
+        guard let id = currentBlockID else { return nil }
+        return store.script(scriptID)?.blocks.first { $0.id == id }
+    }
+
+    func clearError() { errorMessage = nil }
+
+    /// Puts the engine in a listening state with a given transcript, without a microphone.
+    /// Used by the snapshot renderer to show Perform mode mid-line.
+    func simulateListening(scriptID: UUID, blockID: UUID, transcript: String, hintWords: Int = 0) {
+        guard let block = store.script(scriptID)?.blocks.first(where: { $0.id == blockID }) else { return }
+        self.scriptID = scriptID
+        currentBlockID = blockID
+        phase = .listening
+        isActive = true
+        let matcher = LineMatcher(line: block.spokenText)
+        live = matcher.match(transcript)
+        if hintWords > 0, let reached = live?.reached {
+            hintRange = reached..<min(matcher.expected.count, reached + hintWords)
+            hint = Prompter.hint(for: matcher.expected, from: reached, level: 1)
+        }
+    }
+}

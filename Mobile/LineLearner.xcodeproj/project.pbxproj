@@ -1,0 +1,491 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 564DB33C08A00DA83EBDAD74 /* Assets.xcassets */; };
+		4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */; };
+		A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */ = {isa = PBXBuildFile; fileRef = A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */; };
+		B557B7BE8A9C8CAE9A685E53 /* LineLearnerMobile in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4BF2DB6869F2FE41DC1F5D /* LineLearnerMobile */; };
+		BAC208CC5AFD9D7CE117D058 /* LineLearnerCore in Frameworks */ = {isa = PBXBuildFile; productRef = CEDB7460E7AB3C8236B1A88D /* LineLearnerCore */; };
+		F269210FBA895DD15B201ED1 /* LineLearnerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD15EC59C7CC2EFABE48CC37 /* LineLearnerApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		39269038D377DFD7E68D6BEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0215C740A8D82869F646481B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FE93499D290F26E362AD2E3E;
+			remoteInfo = LineLearnerApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLineTests.swift; sourceTree = "<group>"; };
+		564DB33C08A00DA83EBDAD74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynthesis.h; sourceTree = "<group>"; };
+		8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LineLearnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EventSynthesis.m; sourceTree = "<group>"; };
+		BE1AC500012B81E07A68008F /* line learner app */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "line learner app"; path = ..; sourceTree = SOURCE_ROOT; };
+		D4FD31335C1AAA28C63B5B33 /* LineLearnerUITests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LineLearnerUITests-Bridging-Header.h"; sourceTree = "<group>"; };
+		D568123CC90E3DCBA8A12E63 /* LineLearnerApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LineLearnerApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD15EC59C7CC2EFABE48CC37 /* LineLearnerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineLearnerApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6677B6D553F0F7048F0BE5CB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B557B7BE8A9C8CAE9A685E53 /* LineLearnerMobile in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		75C976922037DCF882A495B6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BAC208CC5AFD9D7CE117D058 /* LineLearnerCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		56C39C0B731B1F43E5FBDC61 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				BE1AC500012B81E07A68008F /* line learner app */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		8E61417B93BE4B8CD875F78E = {
+			isa = PBXGroup;
+			children = (
+				E445FB0367C5FBC48D3852EB /* LineLearner */,
+				56C39C0B731B1F43E5FBDC61 /* Packages */,
+				CE054371C85AF9D043983F89 /* UITests */,
+				9C642CA46C933D8C194B3DA9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9C642CA46C933D8C194B3DA9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D568123CC90E3DCBA8A12E63 /* LineLearnerApp.app */,
+				8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CE054371C85AF9D043983F89 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */,
+				568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */,
+				A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */,
+				D4FD31335C1AAA28C63B5B33 /* LineLearnerUITests-Bridging-Header.h */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		E445FB0367C5FBC48D3852EB /* LineLearner */ = {
+			isa = PBXGroup;
+			children = (
+				564DB33C08A00DA83EBDAD74 /* Assets.xcassets */,
+				DD15EC59C7CC2EFABE48CC37 /* LineLearnerApp.swift */,
+			);
+			path = LineLearner;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		86120656C58F159996399546 /* LineLearnerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 33443C653B57EA006C92A85D /* Build configuration list for PBXNativeTarget "LineLearnerUITests" */;
+			buildPhases = (
+				95814B3CF1B4EAF804F7AD83 /* Sources */,
+				75C976922037DCF882A495B6 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0D2CB3C75BD4ED5A0E77C5D7 /* PBXTargetDependency */,
+			);
+			name = LineLearnerUITests;
+			packageProductDependencies = (
+				CEDB7460E7AB3C8236B1A88D /* LineLearnerCore */,
+			);
+			productName = LineLearnerUITests;
+			productReference = 8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		FE93499D290F26E362AD2E3E /* LineLearnerApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 47EA27C3C489350431E776B4 /* Build configuration list for PBXNativeTarget "LineLearnerApp" */;
+			buildPhases = (
+				56B0B4A851F40367F7C01D31 /* Sources */,
+				9A5DA4840149A429888CD161 /* Resources */,
+				6677B6D553F0F7048F0BE5CB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LineLearnerApp;
+			packageProductDependencies = (
+				0E4BF2DB6869F2FE41DC1F5D /* LineLearnerMobile */,
+			);
+			productName = LineLearnerApp;
+			productReference = D568123CC90E3DCBA8A12E63 /* LineLearnerApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0215C740A8D82869F646481B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					86120656C58F159996399546 = {
+						DevelopmentTeam = 488D26XKYG;
+						ProvisioningStyle = Automatic;
+						TestTargetID = FE93499D290F26E362AD2E3E;
+					};
+					FE93499D290F26E362AD2E3E = {
+						DevelopmentTeam = 488D26XKYG;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = D4AF86AA680E11336F938B9A /* Build configuration list for PBXProject "LineLearner" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 8E61417B93BE4B8CD875F78E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				2086805B32E0B44C7856EB88 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9C642CA46C933D8C194B3DA9 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FE93499D290F26E362AD2E3E /* LineLearnerApp */,
+				86120656C58F159996399546 /* LineLearnerUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9A5DA4840149A429888CD161 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		56B0B4A851F40367F7C01D31 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F269210FBA895DD15B201ED1 /* LineLearnerApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		95814B3CF1B4EAF804F7AD83 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */,
+				A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0D2CB3C75BD4ED5A0E77C5D7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FE93499D290F26E362AD2E3E /* LineLearnerApp */;
+			targetProxy = 39269038D377DFD7E68D6BEA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0F0B2608521FBC9A3D09F60E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				INFOPLIST_FILE = LineLearner/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner;
+				PRODUCT_MODULE_NAME = LineLearnerApp;
+				PRODUCT_NAME = "Line Learner";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2CEBE4D446194FF236ED8CE8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearnerUITests;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "UITests/LineLearnerUITests-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LineLearnerApp;
+			};
+			name = Release;
+		};
+		5F5E49814D1FC62934BEFE1E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		96E245691538A45C6E5716B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearnerUITests;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "UITests/LineLearnerUITests-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LineLearnerApp;
+			};
+			name = Debug;
+		};
+		C482BB270E84F01FE9B0B790 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				INFOPLIST_FILE = LineLearner/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner;
+				PRODUCT_MODULE_NAME = LineLearnerApp;
+				PRODUCT_NAME = "Line Learner";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F0F6500214A4048ABB5AE620 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		33443C653B57EA006C92A85D /* Build configuration list for PBXNativeTarget "LineLearnerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				96E245691538A45C6E5716B8 /* Debug */,
+				2CEBE4D446194FF236ED8CE8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		47EA27C3C489350431E776B4 /* Build configuration list for PBXNativeTarget "LineLearnerApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F0B2608521FBC9A3D09F60E /* Debug */,
+				C482BB270E84F01FE9B0B790 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D4AF86AA680E11336F938B9A /* Build configuration list for PBXProject "LineLearner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0F6500214A4048ABB5AE620 /* Debug */,
+				5F5E49814D1FC62934BEFE1E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		2086805B32E0B44C7856EB88 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0E4BF2DB6869F2FE41DC1F5D /* LineLearnerMobile */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LineLearnerMobile;
+		};
+		CEDB7460E7AB3C8236B1A88D /* LineLearnerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LineLearnerCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0215C740A8D82869F646481B /* Project object */;
+}

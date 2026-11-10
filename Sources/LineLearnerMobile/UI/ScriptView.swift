@@ -1,0 +1,244 @@
+import SwiftUI
+import LineLearnerCore
+
+/// One script: the page, following along as it plays, with the rehearsal controls at the bottom.
+/// Tap a line to start from it; tap your current line in Perform mode to peek at it.
+struct ScriptView: View {
+    @Environment(PhoneModel.self) private var model
+    let scriptID: UUID
+    @State private var sheet: Sheet?
+    /// The lines on screen, and the topmost one's index, for the jump-back button.
+    @State private var visibleBlocks: Set<UUID> = []
+    @State private var firstVisibleIndex = 0
+    /// Which way the current line is, once it's been off screen for a moment (not while the page
+    /// is still scrolling to follow it).
+    @State private var jumpEdge: VerticalEdge?
+    @State private var coasting = CoastingStopper()
+
+    enum Sheet: String, Identifiable {
+        case scenes, cast, settings
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        if let script = model.library.script(scriptID) {
+            page(script)
+                .navigationTitle(script.title)
+                .inlineTitle()
+                .toolbar {
+                    ToolbarItemGroup(placement: .trailingBar) {
+                        Button { sheet = .scenes } label: { Label("Scenes", systemImage: "list.bullet") }
+                        Button { sheet = .cast } label: { castLabel(script) }
+                        Button { sheet = .settings } label: { Label("Settings", systemImage: "slider.horizontal.3") }
+                    }
+                }
+                .sheet(item: $sheet) { sheet in
+                    switch sheet {
+                    case .scenes: ScenesSheet(script: script)
+                    case .cast: CastSheet(scriptID: script.id)
+                    case .settings: SettingsSheet()
+                    }
+                }
+        } else {
+            ContentUnavailableView("Script Not Found", systemImage: "questionmark.folder")
+        }
+    }
+
+    private func page(_ script: Script) -> some View {
+        let engine = model.engine
+        return ScrollViewReader { proxy in
+            // The button is a layer over the page, not part of the scroll view, so a tap reaches it
+            // while the page is still moving.
+            ZStack(alignment: .bottomTrailing) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        TitleHeader(script: script)
+                        ForEach(script.blocks) { block in
+                            LineRow(script: script, block: block)
+                                .id(block.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture { tap(block, in: script) }
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .padding(.bottom, 32)
+                    .background(coasting.probe)
+                }
+                .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
+                    visibleBlocks = Set(ids)
+                    firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
+                }
+                .onChange(of: engine.currentBlockID) { _, id in
+                    guard model.settings.autoScroll, let id, engine.scriptID == script.id else { return }
+                    withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                }
+                .task {
+                    // Reopen at the line you were on.
+                    if let id = engine.currentBlockID, engine.scriptID == script.id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                }
+
+                if let jumpEdge, let id = engine.currentBlockID {
+                    CurrentLineButton(edge: jumpEdge) {
+                        // A page still coasting from a flick would carry on past the scroll otherwise.
+                        coasting.stop()
+                        withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                    }
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 10)
+                }
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: jumpEdge)
+            .task(id: offscreenEdge(of: script)) {
+                let edge = offscreenEdge(of: script)
+                if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
+                jumpEdge = edge
+            }
+            .safeAreaInset(edge: .bottom) {
+                RehearsalBar(script: script) { sheet = .cast }
+            }
+        }
+        .onChange(of: engine.isActive) { _, active in Screen.keepAwake(active) }
+        .onChange(of: engine.mode) { _, _ in model.revealed = [] }
+        .onDisappear { Screen.keepAwake(false) }
+    }
+
+    /// Where the current line is if it isn't on screen: above or below.
+    private func offscreenEdge(of script: Script) -> VerticalEdge? {
+        let engine = model.engine
+        guard engine.scriptID == script.id, let id = engine.currentBlockID, !visibleBlocks.isEmpty,
+              !visibleBlocks.contains(id), let index = script.index(ofBlock: id) else { return nil }
+        return index < firstVisibleIndex ? .top : .bottom
+    }
+
+    private func tap(_ block: Block, in script: Script) {
+        let engine = model.engine
+        let isCurrent = engine.scriptID == script.id && engine.currentBlockID == block.id
+        if isCurrent, engine.mode == .perform, script.isSpoken(by: script.myCharacterIDs, block: block) {
+            withAnimation(.smooth(duration: 0.2)) { model.toggleRevealed(block.id) }
+        } else {
+            engine.jump(to: block.id, in: script.id)
+        }
+    }
+
+    @ViewBuilder private func castLabel(_ script: Script) -> some View {
+        if let me = script.characters.first(where: { script.myCharacterIDs.contains($0.id) }) {
+            CharacterAvatar(character: me, size: 28)
+        } else {
+            Label("Your Part", systemImage: "person.crop.circle.badge.questionmark")
+        }
+    }
+}
+
+/// Floats over the page when you've scrolled away from the line the rehearsal is on; the arrow
+/// points to it.
+private struct CurrentLineButton: View {
+    let edge: VerticalEdge
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Current Line", systemImage: edge == .top ? "arrow.up" : "arrow.down")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .accessibilityLabel("Go to the current line")
+    }
+}
+
+/// One line on the page, in the state the rehearsal has it.
+private struct LineRow: View {
+    @Environment(PhoneModel.self) private var model
+    let script: Script
+    let block: Block
+
+    var body: some View {
+        let engine = model.engine
+        // The cursor line stays highlighted while paused, so you always know where "play" resumes.
+        let isCurrent = engine.scriptID == script.id && engine.currentBlockID == block.id
+        let isMine = script.isSpoken(by: script.myCharacterIDs, block: block)
+        let context = BlockContext(
+            isCurrent: isCurrent,
+            isMine: isMine,
+            mode: engine.mode,
+            memory: model.settings.memoryLevel,
+            isRevealed: model.revealed.contains(block.id),
+            match: isMine ? (isCurrent ? engine.live : nil) ?? engine.results[block.id] : nil,
+            hintRange: isCurrent ? engine.hintRange : nil,
+            isListening: isCurrent && engine.isListening,
+            scale: model.settings.textScale
+        )
+        BlockView(block: block, role: script.character(block.characterID), context: context)
+    }
+}
+
+private struct TitleHeader: View {
+    let script: Script
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(script.title)
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+            if !script.author.isEmpty {
+                Text(script.author).font(.title3).foregroundStyle(.secondary)
+            }
+            Text("Tap any line to start from there.")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
+                .padding(.top, 4)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+}
+
+/// Stops the page coasting after a flick. SwiftUI has no way to, and while it coasts it overrides
+/// any scroll you start; UIKit's scroll view stops when told to stay where it is.
+@MainActor
+final class CoastingStopper {
+    #if os(iOS)
+    private weak var scrollView: UIScrollView?
+
+    /// Put in the page's content: finds the scroll view it's in.
+    var probe: some View { Probe { [weak self] in self?.scrollView = $0 } }
+
+    func stop() {
+        guard let scrollView else { return }
+        scrollView.setContentOffset(scrollView.contentOffset, animated: false)
+    }
+
+    private struct Probe: UIViewRepresentable {
+        let found: (UIScrollView) -> Void
+        func makeUIView(context: Context) -> ProbeView { ProbeView(found: found) }
+        func updateUIView(_ view: ProbeView, context: Context) {}
+    }
+
+    final class ProbeView: UIView {
+        let found: (UIScrollView) -> Void
+        init(found: @escaping (UIScrollView) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            var view = superview
+            while let current = view {
+                if let scrollView = current as? UIScrollView { found(scrollView); return }
+                view = current.superview
+            }
+        }
+    }
+    #else
+    // The macOS build is for compiling and tests.
+    var probe: some View { EmptyView() }
+    func stop() {}
+    #endif
+}

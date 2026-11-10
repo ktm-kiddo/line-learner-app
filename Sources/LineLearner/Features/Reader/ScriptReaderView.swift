@@ -1,0 +1,468 @@
+import SwiftUI
+import LineLearnerCore
+
+struct ScriptReaderView: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+    /// The lines on screen, and the topmost one's index, for the jump-back button.
+    @State private var visibleBlocks: Set<UUID> = []
+    @State private var firstVisibleIndex = 0
+
+    var body: some View {
+        let engine = model.engine
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ScriptHeader(script: script)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 12)
+                    ForEach(script.blocks) { block in
+                        BlockRow(script: script, block: block)
+                            .id(block.id)
+                    }
+                    Button { model.insertLine(near: script.blocks.last?.id, in: script.id) } label: {
+                        Label("Add a Line", systemImage: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+                    .help("Add a line at the end. Right-click any line to add one above or below it.")
+                    Color.clear.frame(height: 40)
+                }
+                .scrollTargetLayout()
+                .padding(.vertical, 40)
+                .frame(maxWidth: Theme.pageMaxWidth)
+                .pageStyle()
+                // Wide enough for the ••• menu in the left margin, so the sidebar never covers it.
+                .padding(.horizontal, 48)
+                .padding(.top, 20)
+                .padding(.bottom, 200) // room for the floating rehearsal bar
+                .frame(maxWidth: .infinity)
+            }
+            .scrollContentBackground(.hidden)
+            .background(CanvasBackground())
+            .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
+                visibleBlocks = Set(ids)
+                firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
+            }
+            // Shown once the line has been off screen a moment, not while the page scrolls to follow it.
+            .task(id: offscreenEdge) {
+                let edge = offscreenEdge
+                if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
+                model.currentLineIsAbove = edge.map { $0 == .top }
+            }
+            .onDisappear { model.currentLineIsAbove = nil }
+            .onChange(of: engine.currentBlockID) { _, id in
+                guard let id, model.settings.autoScroll else { return }
+                withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38)) }
+            }
+            .onAppear {
+                if let id = engine.currentBlockID, engine.scriptID == script.id {
+                    proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38))
+                }
+            }
+            .onChange(of: model.scrollTarget) { _, id in
+                guard let id else { return }
+                // Scenes land at the top; a single line (search, a new line) in the middle of the view.
+                let heading = script.blocks.first { $0.id == id }?.kind == .sceneHeading
+                withAnimation(.smooth) { proxy.scrollTo(id, anchor: heading ? .top : UnitPoint(x: 0.5, y: 0.38)) }
+                model.scrollTarget = nil
+            }
+        }
+    }
+
+    /// Where the current line is if it isn't on screen: above or below.
+    private var offscreenEdge: VerticalEdge? {
+        let engine = model.engine
+        guard engine.scriptID == script.id, let id = engine.currentBlockID, !visibleBlocks.isEmpty,
+              !visibleBlocks.contains(id), let index = script.index(ofBlock: id) else { return nil }
+        return index < firstVisibleIndex ? .top : .bottom
+    }
+}
+
+// MARK: - Header
+
+struct ScriptHeader: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(script.title)
+                    .font(.system(size: 38, weight: .bold, design: .serif))
+                if !script.author.isEmpty {
+                    Text("by \(script.author)").font(.title3).foregroundStyle(.secondary)
+                }
+            }
+            let cast = script.characters.filter(\.isIndividual)
+            if !cast.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(script.myCharacterIDs.isEmpty ? "Who are you playing? Tap to choose." : "You're playing")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                    FlowChips(cast: cast, mine: script.myCharacterIDs, lines: { script.lineCount(for: $0) }) { id in
+                        model.toggleMe(id)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FlowChips: View {
+    let cast: [Role]
+    let mine: Set<UUID>
+    let lines: (UUID) -> Int
+    let toggle: (UUID) -> Void
+
+    var body: some View {
+        WordFlow(spacing: 8, lineSpacing: 8) {
+            ForEach(cast) { role in
+                let isMine = mine.contains(role.id)
+                let color = Theme.color(for: role)
+                Button { toggle(role.id) } label: {
+                    HStack(spacing: 6) {
+                        CharacterAvatar(character: role, size: 20)
+                        Text(role.displayName).font(.callout.weight(.medium))
+                        Text("\(lines(role.id))").font(.caption.monospacedDigit()).foregroundStyle(isMine ? .white.opacity(0.8) : .secondary)
+                    }
+                    .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
+                    .foregroundStyle(isMine ? .white : .primary)
+                    .background(Capsule().fill(isMine ? AnyShapeStyle(color.gradient) : AnyShapeStyle(color.opacity(0.12))))
+                }
+                .buttonStyle(.plain)
+                .help(isMine ? "Stop playing \(role.name)" : "Play \(role.name)")
+            }
+        }
+    }
+}
+
+// MARK: - Row with hover actions & editing
+
+struct BlockRow: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+    let block: Block
+    @State private var hovering = false
+    @State private var menuHovering = false
+    /// Keeps the ••• menu up briefly after the pointer leaves the line, so it can cross the gap to it.
+    @State private var lingering = false
+    @State private var lingerTask: Task<Void, Never>?
+
+    var body: some View {
+        let engine = model.engine
+        // The cursor line stays highlighted while paused, so you always know where "play" resumes.
+        let isCurrent = engine.scriptID == script.id && engine.currentBlockID == block.id
+        let isMine = script.isSpoken(by: script.myCharacterIDs, block: block)
+        let context = BlockContext(
+            isCurrent: isCurrent,
+            isMine: isMine,
+            mode: engine.mode,
+            memory: model.settings.memoryLevel,
+            isRevealed: model.revealed.contains(block.id),
+            match: isMine ? (isCurrent ? engine.live : nil) ?? engine.results[block.id] : nil,
+            hintRange: isCurrent ? engine.hintRange : nil,
+            isListening: isCurrent && engine.isListening,
+            scale: model.settings.textScale,
+            showConfidence: model.settings.showConfidenceMarks
+        )
+
+        Group {
+            // Editing happens in place: the line turns into its editor, right where it sits on the page.
+            if model.editingBlockID == block.id {
+                BlockEditor(scriptID: script.id, block: block)
+            } else {
+                BlockView(block: block, role: script.character(block.characterID), context: context)
+            }
+        }
+            .contentShape(Rectangle())
+            .overlay(alignment: .topTrailing) {
+                if model.voices.recording(forBlock: block) != nil {
+                    Image(systemName: "mic.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, block.kind == .dialogue ? 12 : 8).padding(.trailing, 10)
+                        .help("Plays your recording")
+                        .accessibilityLabel("Recorded")
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if hovering || menuHovering || lingering || model.editingBlockID == block.id {
+                    BlockMenu(script: script, block: block)
+                        .onHover { menuHovering = $0 }
+                        .offset(x: -40, y: block.kind == .sceneHeading ? 30 : 8)
+                        .transition(.opacity)
+                }
+            }
+            .background {
+                // Brief glow where a scene jump landed.
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.accentColor.opacity(model.flashBlockID == block.id ? 0.22 : 0))
+                    .padding(-8)
+                    .animation(.easeOut(duration: model.flashBlockID == block.id ? 0.15 : 0.9), value: model.flashBlockID == block.id)
+            }
+            .onHover { inside in
+                hovering = inside
+                lingerTask?.cancel()
+                lingering = !inside
+                if !inside {
+                    lingerTask = Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        if !Task.isCancelled { lingering = false }
+                    }
+                }
+            }
+            // One gesture that reads the click count, so single clicks act at once instead of
+            // waiting out the double-click interval; a double-click also opens the editor.
+            .onTapGesture {
+                guard model.editingBlockID != block.id else { return } // clicks inside the editor are for the editor
+                if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
+                    model.editingBlockID = block.id
+                    return
+                }
+                if isMine && engine.mode == .perform && model.settings.memoryLevel != .full && !engine.isListening {
+                    model.toggleRevealed(block.id) // peek at a hidden line
+                } else if !engine.isListening, engine.mode == .listen || !script.myCharacterIDs.isEmpty {
+                    // (Perform with nobody chosen would only pop an error; the header asks who you're playing.)
+                    engine.jump(to: block.id, in: script.id)
+                }
+            }
+            .contextMenu { BlockActions(script: script, block: block) }
+            // VoiceOver: each line is one element you can play from, edit or peek at.
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(named: "Play from Here") { engine.start(scriptID: script.id, from: block.id) }
+            .accessibilityAction(named: "Edit Text") { model.editingBlockID = block.id }
+            .accessibilityAction(named: model.revealed.contains(block.id) ? "Hide Line" : "Reveal Line") { model.toggleRevealed(block.id) }
+            .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
+
+/// The "•••" button that floats in the left margin on hover (like the reference design).
+private struct BlockMenu: View {
+    let script: Script
+    let block: Block
+    var body: some View {
+        Menu {
+            BlockActions(script: script, block: block)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.black.opacity(0.85)))
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+}
+
+/// All block actions, shared by the hover menu and the right-click menu.
+struct BlockActions: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+    let block: Block
+
+    var body: some View {
+        let engine = model.engine
+        Button("Play from Here", systemImage: "play.fill") {
+            engine.start(scriptID: script.id, from: block.id)
+        }
+        let index = script.index(ofBlock: block.id) ?? -1
+        let act = script.acts.first { $0.isAct && $0.range.contains(index) }
+        if let scene = act?.scenes.first(where: { $0.range.contains(index) })
+            ?? (act == nil ? script.scenes.first(where: { $0.range.contains(index) }) : nil) {
+            Button("Rehearse This Scene", systemImage: "repeat") {
+                engine.start(scriptID: script.id, range: scene.range)
+            }
+        }
+        if let act {
+            Button("Rehearse This Act", systemImage: "repeat.circle") {
+                engine.start(scriptID: script.id, range: act.range)
+            }
+        }
+        Divider()
+        Button("Edit Text", systemImage: "pencil") { model.editingBlockID = block.id }
+        Button("Add Line Above", systemImage: "text.line.first.and.arrowtriangle.forward") {
+            model.insertLine(near: block.id, above: true, in: script.id)
+        }
+        Button("Add Line Below", systemImage: "text.line.last.and.arrowtriangle.forward") {
+            model.insertLine(near: block.id, in: script.id)
+        }
+        Menu("Change Type") {
+            ForEach(BlockKind.allCases, id: \.self) { kind in
+                Button {
+                    model.update { s in
+                        guard let i = s.index(ofBlock: block.id) else { return }
+                        s.blocks[i].kind = kind
+                        s.blocks[i].confidence = 1
+                        if kind == .dialogue, s.blocks[i].characterID == nil { s.blocks[i].characterID = s.characters.first?.id }
+                        if kind != .dialogue { s.blocks[i].characterID = nil }
+                    }
+                } label: {
+                    if block.kind == kind { Label(kind.label, systemImage: "checkmark") } else { Text(kind.label) }
+                }
+            }
+        }
+        if block.kind == .dialogue || block.kind == .direction {
+            Menu("Speaker") {
+                ForEach(script.characters) { role in
+                    Button {
+                        model.update { s in
+                            guard let i = s.index(ofBlock: block.id) else { return }
+                            s.blocks[i].kind = .dialogue
+                            s.blocks[i].characterID = role.id
+                            s.blocks[i].confidence = 1
+                        }
+                    } label: {
+                        if block.characterID == role.id { Label(role.name, systemImage: "checkmark") } else { Text(role.name) }
+                    }
+                }
+            }
+        }
+        Button("Merge with Previous", systemImage: "arrow.up.to.line") {
+            model.update { s in
+                guard let i = s.index(ofBlock: block.id), i > 0 else { return }
+                s.blocks[i - 1].segments = Segment.mergingAdjacentSpoken(s.blocks[i - 1].segments + s.blocks[i].segments)
+                s.blocks.remove(at: i)
+            }
+        }
+        .disabled(script.index(ofBlock: block.id) == 0)
+        // Only on lines showing the analyser's "?" (it wasn't sure of the speaker or type).
+        if block.confidence < ScriptParser.reviewThreshold {
+            Button("Clear “Unsure” Mark", systemImage: "questionmark.circle") {
+                model.update { s in if let i = s.index(ofBlock: block.id) { s.blocks[i].confidence = 1 } }
+            }
+        }
+        if let take = model.voices.recordingRequest(forBlock: block) {
+            let recorded = model.voices.cachedURL(for: take) != nil
+            Button(recorded ? "Record Again…" : "Record This Line…", systemImage: "mic") {
+                model.recordingSession = RecordingSession(scriptID: script.id, startBlockID: block.id)
+            }
+            if recorded {
+                Button("Remove Recording", systemImage: "mic.slash") { model.voices.deleteRecording(for: take) }
+            } else {
+                let clips = model.voices.requests(forBlock: block.id, in: script, readDirections: true, readHeadings: true)
+                let saved = clips.filter { model.voices.cachedURL(for: $0) != nil }
+                Button(saved.isEmpty ? "Voice Audio Not Made Yet" : "Regenerate Voice Audio", systemImage: "arrow.clockwise") {
+                    // Deleting the clip means it's rendered fresh the next time it plays (cloud voices vary each take).
+                    model.voices.deleteAudio(for: saved)
+                }
+                .disabled(saved.isEmpty)
+            }
+        }
+        Divider()
+        Button("Delete Block", systemImage: "trash", role: .destructive) {
+            model.update { s in s.blocks.removeAll { $0.id == block.id } }
+        }
+    }
+}
+
+// MARK: - Inline editor
+
+/// Double-click a line and it becomes editable right where it sits, in its own type — no panel.
+/// Return (or clicking away) saves, Escape cancels, Option-Return adds a line break. Type and
+/// speaker changes live in the ••• and right-click menus; typing a new name over the speaker's
+/// reassigns the line (or adds that character).
+struct BlockEditor: View {
+    @Environment(AppModel.self) private var model
+    let scriptID: UUID
+    let block: Block
+    @State private var text = ""
+    @State private var name = ""
+    @State private var closed = false
+    @FocusState private var focus: Field?
+    private enum Field { case name, text }
+
+    var body: some View {
+        let scale = model.settings.textScale
+        let role = model.store.script(scriptID)?.character(block.characterID)
+        let color = block.kind == .dialogue ? Theme.color(for: role) : Theme.narrator
+        VStack(alignment: .leading, spacing: 6) {
+            if block.kind == .dialogue {
+                TextField("CHARACTER", text: $name)
+                    .textFieldStyle(.plain)
+                    .focused($focus, equals: .name)
+                    .font(.system(size: 15 * scale, weight: .semibold))
+                    .foregroundStyle(color)
+                    .onSubmit { focus = .text }
+            }
+            TextField(prompt, text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .focused($focus, equals: .text)
+                .font(font(scale))
+                .foregroundStyle(block.kind == .direction ? .secondary : .primary)
+                .lineSpacing(block.kind == .dialogue ? 6 : 5)
+                .onSubmit { commit() }
+        }
+        .onKeyPress(.escape) { cancel(); return .handled }
+        .padding(.horizontal, 24)
+        .padding(.vertical, block.kind == .dialogue ? 12 : 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.14))
+        .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 4) }
+        .onAppear {
+            text = block.plainText
+            name = role?.name ?? ""
+            closed = false
+            focus = .text
+        }
+        .onChange(of: focus) { _, new in
+            // Clicking elsewhere saves. Checked a beat later: tabbing between the fields passes through nil.
+            guard new == nil else { return }
+            Task { @MainActor in if focus == nil { commit() } }
+        }
+        .onDisappear { commit() } // e.g. switching scripts mid-edit
+    }
+
+    private var prompt: String {
+        switch block.kind {
+        case .dialogue: "Type the line… (stage business in parentheses)"
+        case .direction: "Stage direction"
+        case .sceneHeading: "Scene heading"
+        case .transition: "Transition"
+        }
+    }
+
+    private func font(_ scale: Double) -> Font {
+        switch block.kind {
+        case .dialogue: .system(size: 24 * scale)
+        case .direction: .system(size: 19 * scale).italic()
+        case .sceneHeading: .system(size: 26 * scale, weight: .bold)
+        case .transition: .system(size: 14 * scale, weight: .semibold)
+        }
+    }
+
+    private func cancel() {
+        closed = true
+        model.editingBlockID = nil
+    }
+
+    private func commit() {
+        guard !closed else { return }
+        closed = true
+        defer { if model.editingBlockID == block.id { model.editingBlockID = nil } }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // An empty new line is removed when the editor closes; an emptied one is left as it was.
+        guard !trimmed.isEmpty else { return }
+        var speaker: UUID?
+        if block.kind == .dialogue {
+            let current = model.store.script(scriptID)?.character(block.characterID)
+            let typed = name.trimmingCharacters(in: .whitespaces)
+            speaker = typed.isEmpty || typed.caseInsensitiveCompare(current?.name ?? "") == .orderedSame
+                ? block.characterID : model.character(named: typed, in: scriptID)
+        }
+        model.update(scriptID) { s in
+            guard let i = s.index(ofBlock: block.id) else { return }
+            // Kind and speaker come from the live block, so a menu change made mid-edit sticks.
+            let kind = s.blocks[i].kind
+            s.blocks[i].segments = kind == .dialogue ? Segment.parse(trimmed) : [.spoken(trimmed)]
+            if kind == .dialogue { s.blocks[i].characterID = speaker ?? s.blocks[i].characterID ?? s.characters.first?.id }
+            s.blocks[i].confidence = 1
+        }
+    }
+}
