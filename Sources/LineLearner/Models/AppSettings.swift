@@ -28,6 +28,12 @@ final class AppSettings {
 
     // MARK: Appearance
     var textScale: Double { didSet { save(textScale, "textScale") } }
+    /// The theme chosen. Drawn only while it's free or you're a supporter (`AppModel.theme`).
+    var theme: AppTheme { didSet { save(theme.rawValue, "theme") } }
+
+    // MARK: First launch
+    /// The sample scene and the tutorial have been offered.
+    var hasWelcomed: Bool { didSet { save(hasWelcomed, "hasWelcomed") } }
 
     // MARK: Timings, from the pacing
     /// Diagnostics run scenes faster than any preset.
@@ -66,6 +72,8 @@ final class AppSettings {
         openRouterTTSModel = OpenRouterSpeechCatalog.retiredModels.contains(savedTTS) ? OpenRouterSpeechCatalog.defaultModel : savedTTS
 
         textScale = value("textScale", 1.0)
+        theme = AppTheme(rawValue: value("theme", "")) ?? .standard
+        hasWelcomed = value("hasWelcomed", false)
     }
 
     private func save(_ value: Any, _ key: String) {

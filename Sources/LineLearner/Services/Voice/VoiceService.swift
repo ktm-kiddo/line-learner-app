@@ -16,6 +16,9 @@ final class VoiceService {
     private(set) var cacheBytes: Int64 = 0
     /// Bumped when a recording is saved or removed, so lines showing a recording redraw.
     var recordingsVersion = 0
+    /// Bumped on signing in or out of OpenRouter. The key itself isn't observable, so anything
+    /// showing which voices are ready (the Cast panel, the voice pickers) watches this instead.
+    private(set) var signInVersion = 0
 
     @ObservationIgnored private var inflight: [String: Task<URL, Error>] = [:]
     @ObservationIgnored let cacheDirectory: URL
@@ -34,19 +37,29 @@ final class VoiceService {
     func provider(_ id: String) -> any SpeechProvider {
         switch id {
         case OpenRouterProvider.providerID:
-            OpenRouterProvider(apiKey: OpenRouterKey.get(), model: settings.openRouterTTSModel,
+            // Read so a view asking whether it's ready redraws when you sign in or out.
+            _ = signInVersion
+            return OpenRouterProvider(apiKey: OpenRouterKey.get(), model: settings.openRouterTTSModel,
                                sendInstructions: settings.openRouterTTSModel.contains("gpt-4o-mini-tts"))
         case RecordingProvider.providerID:
-            RecordingProvider()
+            return RecordingProvider()
         case BreezeProvider.providerID:
-            BreezeProvider()
+            return BreezeProvider()
         case KokoroProvider.providerID, KokoroProvider.legacyProviderID:
-            KokoroProvider()
+            return KokoroProvider()
         case _ where RetiredProvider.names[id] != nil:
-            RetiredProvider(id: id)
+            return RetiredProvider(id: id)
         default:
-            AppleSpeechProvider()
+            return AppleSpeechProvider()
         }
+    }
+
+    /// Signed in or out of OpenRouter: its voices are listed afresh, and every view showing which
+    /// voices are ready updates now rather than at the next launch.
+    func signInChanged() {
+        voiceCatalog[OpenRouterProvider.providerID] = nil
+        catalogErrors[OpenRouterProvider.providerID] = nil
+        signInVersion += 1
     }
 
     static let providerIDs = [AppleSpeechProvider.providerID, BreezeProvider.providerID, KokoroProvider.providerID, OpenRouterProvider.providerID]

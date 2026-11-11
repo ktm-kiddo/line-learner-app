@@ -120,9 +120,16 @@ private struct CloudVoicesCard: View {
                         Text("Cloud Voices").font(.headline)
                         if account.isSignedIn { Chip(text: "Signed In", color: Theme.go) }
                     }
-                    Text(account.isSignedIn ? spending(account.spent)
-                         : "The most lifelike voices, from ElevenLabs, Google and others, made online in seconds. Sign in with a free [OpenRouter](https://openrouter.ai) account; you pay OpenRouter only for what you use, and a few voices are free.")
-                        .font(.callout).foregroundStyle(.secondary)
+                    // Two Texts, not one with a choice of strings: only a literal is read as
+                    // Markdown, so the OpenRouter link showed as [OpenRouter](https://…).
+                    Group {
+                        if account.isSignedIn {
+                            Text(spending(account.spent))
+                        } else {
+                            Text("The most lifelike voices, from ElevenLabs, Google and others, made online in seconds. Sign in with a free [OpenRouter](https://openrouter.ai) account; you pay OpenRouter only for what you use, and a few voices are free.")
+                        }
+                    }
+                    .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 if account.isSignedIn {

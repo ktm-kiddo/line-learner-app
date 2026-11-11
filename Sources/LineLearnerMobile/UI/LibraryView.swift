@@ -3,17 +3,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 import LineLearnerCore
 
-/// The scripts on this phone. They're made on the Mac and arrive by AirDrop, Files or Mail.
+/// The scripts on this phone: added here (from a file, a scan or pasted text), or made on the
+/// Mac and shared with their voices by AirDrop, Files or Mail.
 struct LibraryView: View {
     @Environment(PhoneModel.self) private var model
-    @State private var choosingFile = false
     @State private var showingSettings = false
     @State private var deleting: Script?
-
-    static let fileTypes: [UTType] = [
-        UTType(filenameExtension: Library.packageExtension) ?? .zip,
-        UTType(filenameExtension: Library.scriptExtension) ?? .json,
-    ]
 
     var body: some View {
         let scripts = model.library.scripts
@@ -34,7 +29,9 @@ struct LibraryView: View {
             if !scripts.isEmpty {
                 Section {
                 } footer: {
-                    Text("To add or update a script, choose Share Script with Audio on your Mac and AirDrop it here. Audio on this iPhone: \(ByteCountFormatter.string(fromByteCount: model.library.audioBytes, countStyle: .file)).")
+                    let audio = model.library.audioBytes
+                    Text("Add a script with +: a PDF or other file, a scan of the pages, or pasted text. With Greenroom on a Mac, choose Share Script with Audio and AirDrop it here to bring the Mac's AI voices."
+                         + (audio > 0 ? " Audio from the Mac on this \(Screen.deviceName): \(ByteCountFormatter.string(fromByteCount: audio, countStyle: .file))." : ""))
                 }
             }
         }
@@ -45,10 +42,11 @@ struct LibraryView: View {
                 ContentUnavailableView {
                     Label("No Scripts Yet", systemImage: "theatermasks")
                 } description: {
-                    Text("Make a script in Greenroom on your Mac, choose **Share Script with Audio**, and AirDrop the file to this iPhone. It opens here, with every voice.")
+                    Text("Add a script from a PDF or other file, scan the pages, or paste the text. Or share one from Greenroom on your Mac, with its AI voices.")
                 } actions: {
-                    Button("Open from Files") { choosingFile = true }
+                    Button("Add a Script") { model.adding = .init() }
                         .buttonStyle(.borderedProminent)
+                    Button("Add the Sample Scene") { model.addSample() }
                 }
             }
         }
@@ -56,20 +54,17 @@ struct LibraryView: View {
         .toolbar {
             ToolbarItemGroup(placement: .trailingBar) {
                 Button { showingSettings = true } label: { Label("Settings", systemImage: "slider.horizontal.3") }
-                Button { choosingFile = true } label: { Label("Open from Files", systemImage: "plus") }
+                Button { model.adding = .init() } label: { Label("Add a Script", systemImage: "plus") }
             }
         }
         .sheet(isPresented: $showingSettings) {
             SettingsSheet().themed(model.theme)
         }
-        .fileImporter(isPresented: $choosingFile, allowedContentTypes: Self.fileTypes) { result in
-            if case .success(let url) = result { model.open(url) }
-        }
         .confirmationDialog("Delete “\(deleting?.title ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { script in
             Button("Delete", role: .destructive) { model.delete(script.id) }
         } message: { _ in
-            Text("The script and its audio are removed from this iPhone. It stays on your Mac.")
+            Text("The script and its audio are removed from this \(Screen.deviceName). A copy on your Mac stays there.")
         }
     }
 }
@@ -104,7 +99,7 @@ private struct ScriptRow: View {
             Spacer(minLength: 0)
             Image(systemName: hasAudio ? "waveform" : "waveform.slash")
                 .foregroundStyle(hasAudio ? AnyShapeStyle(Theme.go) : AnyShapeStyle(.tertiary))
-                .accessibilityLabel(hasAudio ? "Has voices from the Mac" : "Read by this iPhone's voices")
+                .accessibilityLabel(hasAudio ? "Has voices from the Mac" : "Read by this \(Screen.deviceName)'s voices")
         }
         .padding(.vertical, 4)
     }

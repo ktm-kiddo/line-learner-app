@@ -89,7 +89,7 @@ struct ImportView: View {
                 }
             }
             .background(RoundedRectangle(cornerRadius: 12).fill(.background))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isDropTargeted ? Color.accentColor : Color.primary.opacity(0.12),
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isDropTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.12)),
                                                                       style: StrokeStyle(lineWidth: isDropTargeted ? 2.5 : 1, dash: isDropTargeted ? [6] : [])))
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first else { return false }

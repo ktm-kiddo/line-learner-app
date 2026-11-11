@@ -179,29 +179,54 @@ struct SettingsSheet: View {
                     }
                     Toggle("Chime When It's My Turn", isOn: $settings.playChime)
                 }
-                Section("Read Aloud") {
+                Section {
                     Toggle("Stage Directions", isOn: $settings.readStageDirections)
                     Toggle("Scene Headings", isOn: $settings.readSceneHeadings)
+                } header: {
+                    Text("Read Aloud")
+                } footer: {
+                    Text("Scripts added here are read aloud by this \(Screen.deviceName)'s built-in voices. Scripts shared from Greenroom on a Mac bring the Mac's AI voices with them.")
                 }
-                Section {
-                    NavigationLink { ThemesView() } label: {
-                        LabeledContent("Theme", value: model.theme.title)
-                    }
-                    NavigationLink { SupporterView() } label: {
-                        LabeledContent("Greenroom Supporter", value: model.supporter.isSupporter ? "Thank you ❤️" : "Apple Watch & themes")
-                    }
-                }
-                Section {
+                Section("Script Text Size") {
                     HStack(spacing: 12) {
                         Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
                         Slider(value: $settings.textScale, in: 0.8...1.5, step: 0.05)
                             .accessibilityLabel("Script text size")
                         Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("Script Text Size")
+                }
+                Section {
+                    Button { model.showTutorial = true } label: {
+                        Label {
+                            Text("How Greenroom Works").foregroundStyle(.primary)
+                        } icon: {
+                            Image(systemName: "questionmark.circle").foregroundStyle(.tint)
+                        }
+                    }
+                }
+                // Looks and supporting the app: apart from how rehearsals run, so last.
+                Section {
+                    NavigationLink { ThemesView() } label: {
+                        Label {
+                            LabeledContent("Theme", value: model.theme.title)
+                        } icon: {
+                            Image(systemName: "paintpalette").foregroundStyle(.tint)
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink { SupporterView() } label: {
+                        Label {
+                            Text(model.supporter.isSupporter ? "Thank You for Your Support" : "Support Greenroom")
+                                .fontWeight(.semibold)
+                        } icon: {
+                            Image(systemName: "heart.fill").foregroundStyle(.tint)
+                        }
+                    }
                 } footer: {
-                    Text("Voices are made on your Mac, which can run AI voice models an iPhone can't, and come with each script. Any line that arrives without audio is read by this iPhone's built-in voice.")
+                    if !model.supporter.isSupporter {
+                        Text("Unlocks the Apple Watch app and three themes. \(Supporter.oneTime)")
+                    }
                 }
             }
             .navigationTitle("Settings")

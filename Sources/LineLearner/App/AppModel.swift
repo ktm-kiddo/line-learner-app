@@ -15,6 +15,11 @@ final class AppModel {
     let previewPlayer = ClipPlayer()
     let localModels = LocalModels()
     let openRouter = OpenRouterAccount()
+    /// Greenroom Supporter, the one-time purchase that unlocks the themes (and the Apple Watch app).
+    let supporter = Supporter(connectsToStore: true)
+    /// The theme on screen: the one chosen, unless it's a supporter's theme and the purchase isn't
+    /// (or is no longer) owned.
+    var theme: AppTheme { AppTheme.shown(settings.theme, isSupporter: supporter.isSupporter) }
     @ObservationIgnored private var mediaKeys: MediaKeys?
 
     var selectedScriptID: UUID? {
@@ -80,6 +85,7 @@ final class AppModel {
         self.voices = voices
         self.engine = RehearsalEngine(store: store, voices: voices, settings: settings)
         self.preparer = AudioPreparer(voices: voices)
+        openRouter.onChange = { [voices] in voices.signInChanged() }
         placesURL = store.directory.appendingPathComponent("places.json")
         places = (try? JSONDecoder().decode(Places.self, from: Data(contentsOf: placesURL))) ?? Places()
         selectedScriptID = store.script(places.lastScriptID)?.id ?? store.scripts.first?.id
@@ -140,6 +146,17 @@ final class AppModel {
         store.add(script)
         selectedScriptID = script.id
         return script
+    }
+
+    /// The tutorial: shown the first time, and from the Help menu.
+    var showTutorial = false
+
+    /// The first time the app opens, it comes with a short scene to try, and the tutorial.
+    func welcomeIfFresh() async {
+        guard !settings.hasWelcomed else { return }
+        settings.hasWelcomed = true
+        if store.scripts.isEmpty { await loadSample() }
+        showTutorial = true
     }
 
     func loadSample() async {

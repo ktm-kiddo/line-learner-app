@@ -139,6 +139,15 @@ extension ToolbarItemPlacement {
 }
 
 enum Screen {
+    /// "iPhone" or "iPad", for what the app says about the device it's on.
+    static var deviceName: String {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #else
+        "iPhone"
+        #endif
+    }
+
     /// Keeps the screen on while rehearsing: you're listening and talking, not touching it.
     static func keepAwake(_ on: Bool) {
         #if os(iOS)

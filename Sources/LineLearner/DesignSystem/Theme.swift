@@ -61,19 +61,32 @@ enum Theme {
 // MARK: - Canvas & page
 
 struct CanvasBackground: View {
+    @Environment(\.appTheme) private var theme
     var body: some View {
-        Rectangle().fill(.background.secondary).ignoresSafeArea()
+        if let canvas = theme.canvas {
+            Rectangle().fill(canvas).ignoresSafeArea()
+        } else {
+            Rectangle().fill(.background.secondary).ignoresSafeArea()
+        }
     }
 }
 
 extension View {
     /// The "sheet of paper" the script sits on.
     func pageStyle() -> some View {
-        background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.background)
-                .shadow(color: .black.opacity(0.06), radius: 18, y: 6)
+        background { PageSheet() }
+    }
+}
+
+/// The sheet of paper itself: white (or dark), or the theme's paper.
+private struct PageSheet: View {
+    @Environment(\.appTheme) private var theme
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        Group {
+            if let paper = theme.paper { shape.fill(paper) } else { shape.fill(.background) }
         }
+        .shadow(color: .black.opacity(0.06), radius: 18, y: 6)
     }
 }
 

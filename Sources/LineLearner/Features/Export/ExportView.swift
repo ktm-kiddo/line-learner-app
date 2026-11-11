@@ -306,7 +306,7 @@ private struct KindCard: View {
                 Image(systemName: kind.symbol)
                     .font(.system(size: 18))
                     .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 9).fill(selected ? Color.accentColor : Color.primary.opacity(0.06)))
+                    .background(RoundedRectangle(cornerRadius: 9).fill(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.06))))
                     .foregroundStyle(selected ? .white : .primary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title).font(.headline)
@@ -315,8 +315,8 @@ private struct KindCard: View {
                 Spacer()
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color.accentColor.opacity(0.08) : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? AnyShapeStyle(.tint.opacity(0.08)) : AnyShapeStyle(.clear)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? AnyShapeStyle(.tint.opacity(0.5)) : AnyShapeStyle(Color.primary.opacity(0.08))))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

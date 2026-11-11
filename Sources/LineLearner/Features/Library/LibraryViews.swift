@@ -249,10 +249,10 @@ struct SceneRowStyle: ButtonStyle {
             .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 3)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.accentColor.opacity(configuration.isPressed ? 0.28 : isActive ? 0.18 : hovering ? 0.08 : 0))
+                    .fill(.tint.opacity(configuration.isPressed ? 0.28 : isActive ? 0.18 : hovering ? 0.08 : 0))
             )
             .overlay(alignment: .leading) {
-                Capsule().fill(Color.accentColor).frame(width: 3).padding(.vertical, 5)
+                Capsule().fill(.tint).frame(width: 3).padding(.vertical, 5)
                     .opacity(isActive ? 1 : 0)
             }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -300,7 +300,7 @@ struct ScriptWorkspace: View {
                 CastInspector(script: script)
                     .frame(width: 320)
                     .frame(maxHeight: .infinity)
-                    .background(.background)
+                    .background(PaperBackground())
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }

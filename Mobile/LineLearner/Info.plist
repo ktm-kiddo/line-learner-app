@@ -32,6 +32,22 @@
 				<string>org.linelearner.script</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Script</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.adobe.pdf</string>
+				<string>public.plain-text</string>
+				<string>public.rtf</string>
+				<string>com.finaldraft.fdx</string>
+				<string>io.fountain.fountain</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
@@ -53,6 +69,8 @@
 	<string>public.app-category.education</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this iPhone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -114,6 +132,43 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>linelearner</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Final Draft Script</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.finaldraft.fdx</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fdx</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Fountain Script</string>
+			<key>UTTypeIdentifier</key>
+			<string>io.fountain.fountain</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fountain</string>
 				</array>
 			</dict>
 		</dict>

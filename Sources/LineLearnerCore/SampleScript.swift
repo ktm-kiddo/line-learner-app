@@ -1,9 +1,9 @@
 import Foundation
 
-/// A short original scene bundled with the app so it's useful from the first launch.
-/// Embedded as source (not a resource bundle) so the app has no bundle-lookup failure modes.
-enum SampleScript {
-    static let fountain = #"""
+/// A short original scene bundled with the Mac and iPhone apps, so they're useful from the first
+/// launch. Embedded as source (not a resource bundle) so the apps have no bundle-lookup failure modes.
+public enum SampleScript {
+    public static let fountain = #"""
 Title: The Box
 Author: Greenroom Sample
 

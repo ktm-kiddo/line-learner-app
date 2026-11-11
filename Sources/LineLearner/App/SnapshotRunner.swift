@@ -576,6 +576,19 @@ enum SnapshotRunner {
         model.engine.mode = .listen
         model.engine.jump(to: parentLine.id, in: script.id)
         await snap(RootView(), model: model, size: CGSize(width: 1440, height: 920), name: "listen", in: dir)
+        // LL_SNAPSHOT_THEMES=1: the window and the Theme settings in each theme, and the Support tab.
+        if ProcessInfo.processInfo.environment["LL_SNAPSHOT_THEMES"] != nil {
+            for theme in AppTheme.allCases {
+                theme.apply()
+                await snap(RootView(), model: model, size: CGSize(width: 1200, height: 760), name: "theme-\(theme.rawValue)", in: dir, theme: theme)
+                await snap(SettingsView(tab: SettingsView.themeTab), model: model, size: CGSize(width: 600, height: 560),
+                           name: "theme-\(theme.rawValue)-settings", in: dir, theme: theme)
+            }
+            NSApp.appearance = nil
+            await snap(SettingsView(tab: SettingsView.supportTab), model: model, size: CGSize(width: 600, height: 560), name: "support", in: dir)
+            await snap(TutorialView(), model: model, size: CGSize(width: 560, height: 440), name: "tutorial", in: dir)
+            return
+        }
         // Scrolled away from the current line: the bar offers a way back.
         let lastLine = script.blocks.last { $0.kind == .dialogue }!
         model.engine.jump(to: lastLine.id, in: script.id)
@@ -677,9 +690,11 @@ enum SnapshotRunner {
     }
 
     /// `then` runs once the view is up (to scroll it, say), with another pause before the picture.
-    private static func snap(_ view: some View, model: AppModel, size: CGSize, name: String, in dir: URL, then: (() -> Void)? = nil) async {
+    /// `theme`: drawn in that theme rather than the model's.
+    private static func snap(_ view: some View, model: AppModel, size: CGSize, name: String, in dir: URL,
+                             theme: AppTheme? = nil, then: (() -> Void)? = nil) async {
         // Sheets draw no background of their own (the window does), so give them one here.
-        let hosting = NSHostingView(rootView: view.environment(model).frame(width: size.width, height: size.height)
+        let hosting = NSHostingView(rootView: view.environment(model).themed(theme ?? model.theme).frame(width: size.width, height: size.height)
             .background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = CGRect(origin: .zero, size: size)
         // Far off any display: the window exists (so views appear and lay out) but is never visible.

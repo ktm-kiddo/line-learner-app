@@ -32,6 +32,14 @@ public struct LineLearnerRootView: View {
             if let importing = model.importing { ImportingOverlay(importing: importing) }
         }
         .animation(.easeOut(duration: 0.2), value: model.importing)
+        // Outside `.environment(model)` above, so each sheet is handed the model itself.
+        .sheet(item: $model.adding) { request in
+            AddScriptView(initialURL: request.url).environment(model).themed(model.theme)
+        }
+        .sheet(isPresented: $model.showTutorial) {
+            TutorialView().environment(model).themed(model.theme)
+        }
+        .task { model.welcomeIfFresh() }
         .alert(model.notice?.title ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }),
                presenting: model.notice) { _ in
             Button("OK") {}

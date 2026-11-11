@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3FAE18B746B936C206F2E650 /* TourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBA9308C68482137C0301AD /* TourTests.swift */; };
 		47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 564DB33C08A00DA83EBDAD74 /* Assets.xcassets */; };
 		4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */; };
 		A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */ = {isa = PBXBuildFile; fileRef = A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */; };
@@ -55,6 +56,7 @@
 		089FFD4E429D9AB16F8920DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LineLearnerWatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLineTests.swift; sourceTree = "<group>"; };
+		4CBA9308C68482137C0301AD /* TourTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TourTests.swift; sourceTree = "<group>"; };
 		564DB33C08A00DA83EBDAD74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynthesis.h; sourceTree = "<group>"; };
 		723CE2C1DB43391F721E0B43 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
@@ -141,6 +143,7 @@
 				A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */,
 				D4FD31335C1AAA28C63B5B33 /* LineLearnerUITests-Bridging-Header.h */,
 				723CE2C1DB43391F721E0B43 /* ThemeTests.swift */,
+				4CBA9308C68482137C0301AD /* TourTests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -310,6 +313,7 @@
 				4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */,
 				A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */,
 				EDFE128B85D3D5F9F620B4A9 /* ThemeTests.swift in Sources */,
+				3FAE18B746B936C206F2E650 /* TourTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -44,14 +44,19 @@ struct LineLearnerApp: App {
         WindowGroup("Greenroom") {
             RootView()
                 .environment(model)
+                .themed(model.theme)
                 .frame(minWidth: 900, minHeight: 620)
                 .onAppear { appDelegate.model = model }
+                .onChange(of: model.theme, initial: true) { _, theme in theme.apply() }
+                // The first launch comes with a scene to try, and the tutorial.
+                .task { if AutoTest.scenario == nil { await model.welcomeIfFresh() } }
+                .sheet(isPresented: $model.showTutorial) { TutorialView().environment(model).themed(model.theme) }
         }
         .windowToolbarStyle(.unified)
         .commands { LineLearnerCommands(model: model) }
 
         Settings {
-            SettingsView().environment(model)
+            SettingsView().environment(model).themed(model.theme)
         }
     }
 }
@@ -123,6 +128,9 @@ struct LineLearnerCommands: Commands {
             }
             .keyboardShortcut("o")
             Button("Add Sample Scene") { Task { await model.loadSample() } }
+        }
+        CommandGroup(replacing: .help) {
+            Button("Greenroom Tutorial") { model.showTutorial = true }
         }
         CommandGroup(after: .importExport) {
             Button("Prepare All Audio…") { if hasScript { model.showPrepareAudio = true } }

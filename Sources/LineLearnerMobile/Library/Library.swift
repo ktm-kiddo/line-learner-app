@@ -160,6 +160,17 @@ final class Library {
         removeUnusedAudio()
     }
 
+    // MARK: Adding
+
+    /// A script made on this phone (from a PDF, a scan or pasted text), at the top of the list.
+    func add(_ script: Script) {
+        var script = script
+        script.updatedAt = .now
+        try? Self.encoder.encode(script).write(to: scriptURL(script.id), options: .atomic)
+        scripts.removeAll { $0.id == script.id }
+        scripts.insert(script, at: 0)
+    }
+
     // MARK: Importing
 
     struct ImportResult {

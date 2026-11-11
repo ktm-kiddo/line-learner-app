@@ -16,6 +16,9 @@ struct ScriptView: View {
     @State private var jumpEdge: VerticalEdge?
     @State private var coasting = CoastingStopper()
 
+    /// The widest the script gets.
+    static let pageWidth: CGFloat = 700
+
     enum Sheet: String, Identifiable {
         case scenes, cast, settings
         var id: String { rawValue }
@@ -31,6 +34,15 @@ struct ScriptView: View {
                         Button { sheet = .scenes } label: { Label("Scenes", systemImage: "list.bullet") }
                         Button { sheet = .cast } label: { castLabel(script) }
                         Button { sheet = .settings } label: { Label("Settings", systemImage: "slider.horizontal.3") }
+                    }
+                }
+                // Just added here: who are you playing?
+                .task {
+                    if model.askPartFor == script.id {
+                        model.askPartFor = nil
+                        // Once Add Script has gone: a sheet asked for while another is closing never shows.
+                        try? await Task.sleep(for: .milliseconds(700))
+                        sheet = .cast
                     }
                 }
                 #if targetEnvironment(simulator)
@@ -71,6 +83,9 @@ struct ScriptView: View {
                     .scrollTargetLayout()
                     .padding(.bottom, 32)
                     .background(coasting.probe)
+                    // A column you can read on an iPad or an unfolded iPhone, not lines a foot long.
+                    .frame(maxWidth: Self.pageWidth)
+                    .frame(maxWidth: .infinity)
                 }
                 .pageBackground(model.theme)
                 .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
@@ -104,6 +119,7 @@ struct ScriptView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 RehearsalBar(script: script) { sheet = .cast }
+                    .frame(maxWidth: Self.pageWidth)
             }
         }
         .onChange(of: engine.isActive) { _, active in Screen.keepAwake(active) }

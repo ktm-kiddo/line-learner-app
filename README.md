@@ -92,14 +92,20 @@ LL_LIBRARY=/tmp/lib-copy "$BIN" --packagetest /tmp/test.linelearnerpack  # share
 
 ## iPhone
 
-The iPhone app plays scripts made on the Mac: import, cast, render and fix scripts on the Mac, then
-**Share Script with Audio** and AirDrop the `.linelearnerpack` to your phone (or open it from Files
-or Mail). It opens in Greenroom with every voice the Mac cast. Listen and Perform work as on the
-Mac, plus cue drills, memory levels, peeking (tap your current line), speed and pacing, scene
-navigation, lock-screen and headphone controls, and playback with the screen locked. Share a script
-again after editing it on the Mac and the phone updates its copy, keeping who you're playing. It
-has no AI, script import or voice rendering: lines that arrive without audio (a plain `.linelearner`
-file, or narration the Mac never rendered) are read by the iPhone's own voices.
+The iPhone (and iPad) app works on its own or with the Mac. **Add a Script** (+) reads a PDF (even
+a scan), Final Draft, Fountain, RTF or text file, scans paper pages with the camera, reads photos of
+pages, or takes pasted text, all on the device, with the same parser as the Mac, and shows what it
+found before adding it. PDFs and script files can also be opened in Greenroom from Files, Mail or
+Safari. Scripts added this way are read by the device's own voices. For the Mac's AI voices, choose
+**Share Script with Audio** on the Mac and AirDrop the `.linelearnerpack` to your phone (or open it
+from Files or Mail). Listen and Perform work as on the Mac, plus cue drills, memory levels, peeking
+(tap your current line), speed and pacing, scene navigation, lock-screen and headphone controls, and
+playback with the screen locked. Share a script again after editing it on the Mac and the phone
+updates its copy, keeping who you're playing.
+
+A fresh install, on the Mac or the iPhone, comes with a sample scene ("The Box") and a short
+tutorial (`Tutorial` in LineLearnerCore). It can be seen again from Settings → How Greenroom Works
+on iPhone, or Help → Greenroom Tutorial on the Mac.
 
 Building it needs Xcode (with an iOS SDK) and an Apple Developer account:
 
@@ -110,8 +116,11 @@ Building it needs Xcode (with an iOS SDK) and an Apple Developer account:
 
 **Greenroom Supporter.** A one-time $4.99 in-app purchase (a non-consumable,
 `org.linelearner.LineLearner.supporter`) unlocks the Apple Watch app and three themes, Ghost Light,
-Prompt Book and Curtain Up (Settings → Greenroom Supporter, or Settings → Theme). Everything else is
-free. Until it's bought, the watch shows what it unlocks and can buy it itself, and the phone sends
+Prompt Book and Curtain Up (on iPhone: Settings → Support Greenroom, or Settings → Theme; on the Mac:
+Settings → Theme and Support). Everything else is free. One purchase covers the Mac, iPhone and
+watch. The Mac can only sell it once it's distributed through the Mac App Store; to preview the Mac
+themes before then, run a debug build with `LL_SUPPORTER=1 swift run`, or
+`LL_SNAPSHOT_THEMES=1 LineLearner --snapshot <folder>` to render them off-screen. Until it's bought, the watch shows what it unlocks and can buy it itself, and the phone sends
 it no scripts. Run from Xcode, the purchase is sold by
 `Mobile/Supporter.storekit` instead of the App Store, so it can be bought, refunded and restored
 under Debug → StoreKit → Manage Transactions. In the Simulator, `SIMCTL_CHILD_LL_SUPPORTER=1` (or 0)
@@ -132,6 +141,9 @@ LL_PACK=~/Desktop/Play.linelearnerpack ./scripts/test.sh --filter RealPackage  #
 LL_SNAPSHOT=out/ ./scripts/test.sh --filter Snapshot  # renders the phone's script page off-screen
 # UI tests drive the real app with touches in a (hidden) Simulator, e.g. tapping Current Line mid-scroll:
 xcodebuild test -project Mobile/LineLearner.xcodeproj -scheme LineLearnerApp -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+# The first launch and adding a script, with a screenshot of each screen (uninstall the app first, so
+# it's a fresh install). Run it on an iPad and the iPhone Duo too:
+TEST_RUNNER_LL_SHOTS=out/ xcodebuild test … -only-testing:LineLearnerUITests/TourTests
 swift scripts/assets/make-ios-icon.swift Mobile/LineLearner/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 ```
 

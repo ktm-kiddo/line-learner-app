@@ -41,6 +41,15 @@ final class PhoneModel {
     }
     var notice: Notice?
 
+    /// A file to add as a new script (a PDF, say, opened in Greenroom from another app): shows Add Script.
+    var adding: AddRequest?
+    struct AddRequest: Identifiable {
+        let id = UUID()
+        var url: URL?
+    }
+    /// A script just added here: its page asks who you're playing as it opens.
+    var askPartFor: UUID?
+
     @ObservationIgnored private var interruptions: NSObjectProtocol?
     @ObservationIgnored private var nowPlaying: NowPlaying?
     /// The Apple Watch app, if this iPhone has one: its scripts and its remote control.
@@ -67,6 +76,8 @@ final class PhoneModel {
         #if targetEnvironment(simulator)
         // And `SIMCTL_CHILD_LL_SHEET=settings` opens the first script, with that sheet over it.
         if ProcessInfo.processInfo.environment["LL_SHEET"] != nil, let first = library.scripts.first { path = [first.id] }
+        // And `SIMCTL_CHILD_LL_ADD=<file>` opens Add Script reading that file.
+        if let file = ProcessInfo.processInfo.environment["LL_ADD"] { adding = AddRequest(url: URL(fileURLWithPath: file)) }
         #endif
     }
 
@@ -85,8 +96,14 @@ final class PhoneModel {
 
     // MARK: Importing
 
-    /// Imports a package or script (opened from Files, AirDrop or Mail), then opens it.
+    /// Imports a package or script (opened from Files, AirDrop or Mail), then opens it. Any
+    /// other file (a PDF, a Final Draft script) is read and laid out in Add Script.
     func open(_ url: URL) {
+        let ext = url.pathExtension.lowercased()
+        guard ext == Library.scriptExtension || ext == Library.packageExtension else {
+            adding = AddRequest(url: url)
+            return
+        }
         guard importing == nil else { return }
         let name = url.deletingPathExtension().lastPathComponent
         importing = Importing(name: name)
@@ -109,12 +126,46 @@ final class PhoneModel {
                 }
                 if result.needsNewerPackage {
                     notice = Notice(title: "No voices in this package",
-                                    message: "“\(result.script.title)” was shared from an older version of Greenroom, so its audio can't be matched to the lines. This iPhone's own voices will read it for now.\n\nTo bring the Mac's voices, update Greenroom on your Mac and choose Share Script with Audio again.")
+                                    message: "“\(result.script.title)” was shared from an older version of Greenroom, so its audio can't be matched to the lines. This \(Screen.deviceName)'s own voices will read it for now.\n\nTo bring the Mac's voices, update Greenroom on your Mac and choose Share Script with Audio again.")
                 }
             } catch {
                 notice = Notice(title: "Couldn't open “\(name)”", message: error.localizedDescription)
             }
         }
+    }
+
+    // MARK: Adding scripts
+
+    /// A script read on this phone: added, opened, and asking who you're playing.
+    func add(_ result: ParseResult, title: String, author: String, source: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let script = Script(title: trimmed.isEmpty ? "Untitled Script" : trimmed, author: author.trimmingCharacters(in: .whitespacesAndNewlines),
+                            characters: result.characters, blocks: result.blocks, sourceText: source)
+        library.add(script)
+        askPartFor = script.id
+        path = [script.id]
+    }
+
+    /// The first time the app opens, it comes with a short scene to try (and the tutorial).
+    func welcomeIfFresh() {
+        #if targetEnvironment(simulator)
+        // UI tests: `LL_SKIP_WELCOME=1` starts as if it's been opened before.
+        if ProcessInfo.processInfo.environment["LL_SKIP_WELCOME"] != nil { return }
+        #endif
+        guard !settings.hasWelcomed else { return }
+        settings.hasWelcomed = true
+        if library.scripts.isEmpty { addSample() }
+        showTutorial = true
+    }
+
+    /// The tutorial: shown the first time, and from Settings.
+    var showTutorial = false
+
+    func addSample() {
+        let result = ScriptParser().parse(SampleScript.fountain)
+        let script = Script(title: result.title ?? "The Box", author: result.author ?? "",
+                            characters: result.characters, blocks: result.blocks, sourceText: SampleScript.fountain)
+        library.add(script)
     }
 
     // MARK: Casting yourself

@@ -27,6 +27,10 @@ final class Settings {
     /// The theme chosen. Drawn only while it's free or you're a supporter (`AppTheme.shown`).
     var theme: AppTheme { didSet { save(theme.rawValue, "theme") } }
 
+    // MARK: First launch
+    /// The sample scene and the tutorial have been offered.
+    var hasWelcomed: Bool { didSet { save(hasWelcomed, "hasWelcomed") } }
+
     // MARK: Timings, from the pacing
     var lineGap: Double { pacing.lineGap }
     var pauseScale: Double { pacing.pauseScale }
@@ -53,6 +57,7 @@ final class Settings {
 
         textScale = value("textScale", 1.0)
         theme = AppTheme(rawValue: value("theme", "")) ?? .standard
+        hasWelcomed = value("hasWelcomed", false)
     }
 
     private func save(_ value: Any, _ key: String) {

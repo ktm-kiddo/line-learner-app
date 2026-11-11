@@ -79,7 +79,7 @@ struct ScriptSearch: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8).padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Color.accentColor.opacity(0.18) : .clear))
+        .background(RoundedRectangle(cornerRadius: 7).fill(selected ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear)))
         .contentShape(Rectangle())
     }
 

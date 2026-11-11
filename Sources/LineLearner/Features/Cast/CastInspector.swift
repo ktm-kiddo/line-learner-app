@@ -380,7 +380,10 @@ struct VoicePicker: View {
             }
             .menuStyle(.button)
             .controlSize(.small)
-            .task { for p in VoiceService.providerIDs where model.voices.provider(p).isReady { await model.voices.loadVoices(p) } }
+            // Again after signing in, so cloud voices appear without relaunching.
+            .task(id: model.voices.signInVersion) {
+                for p in VoiceService.providerIDs where model.voices.provider(p).isReady { await model.voices.loadVoices(p) }
+            }
 
             Button {
                 if let selection { model.preview(selection, role: role) }

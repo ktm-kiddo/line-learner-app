@@ -59,6 +59,7 @@ targets:
           - audio
         NSMicrophoneUsageDescription: Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.
         NSSpeechRecognitionUsageDescription: Your speech is transcribed on this iPhone to follow along with your lines and give you feedback.
+        NSCameraUsageDescription: Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this iPhone.
         # Files opened from AirDrop, Files or Mail are copied in and imported (Documents/Inbox).
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
@@ -70,6 +71,23 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Owner
             LSItemContentTypes: [org.linelearner.script]
+          # Scripts from elsewhere (Open In… from Files, Mail or Safari), read and laid out in Add Script.
+          - CFBundleTypeName: Script
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.plain-text, public.rtf, com.finaldraft.fdx, io.fountain.fountain]
+        # Final Draft and Fountain, for opening them (their own apps declare them, but may not be installed).
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.finaldraft.fdx
+            UTTypeDescription: Final Draft Script
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [fdx]
+          - UTTypeIdentifier: io.fountain.fountain
+            UTTypeDescription: Fountain Script
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [fountain]
         # The same types the Mac app declares.
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: org.linelearner.package

@@ -15,6 +15,7 @@ final class CurrentLineTests: XCTestCase {
         try encoder.encode(script).write(to: file)
 
         let app = XCUIApplication()
+        app.launchEnvironment["LL_SKIP_WELCOME"] = "1"
         app.launchEnvironment["LL_IMPORT"] = file.path
         app.launch()
         XCTAssertTrue(app.staticTexts["ACT ONE OPENING"].waitForExistence(timeout: 10))

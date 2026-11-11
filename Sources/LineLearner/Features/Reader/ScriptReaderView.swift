@@ -199,7 +199,7 @@ struct BlockRow: View {
             .background {
                 // Brief glow where a scene jump landed.
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.accentColor.opacity(model.flashBlockID == block.id ? 0.22 : 0))
+                    .fill(.tint.opacity(model.flashBlockID == block.id ? 0.22 : 0))
                     .padding(-8)
                     .animation(.easeOut(duration: model.flashBlockID == block.id ? 0.15 : 0.9), value: model.flashBlockID == block.id)
             }
