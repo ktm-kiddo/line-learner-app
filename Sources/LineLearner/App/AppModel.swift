@@ -95,9 +95,19 @@ final class AppModel {
         }
         restorePlace()
         Task { await voices.loadVoices(AppleSpeechProvider.providerID) }
+        // Only the app itself: test runs (given a library of their own) share this Mac's cache.
+        if storeDirectory == nil { voices.compressOldClips() }
         mediaKeys = MediaKeys(model: self)
-        localModels.onChange = { [weak voices] in
-            Task { await voices?.loadVoices(KokoroProvider.providerID, force: true) }
+        localModels.onChange = { [weak self] in
+            Task {
+                guard let self else { return }
+                await self.voices.loadVoices(KokoroProvider.providerID, force: true)
+                // Kokoro was downloaded from a script's Cast panel: that script gets its voices now.
+                guard self.voices.provider(KokoroProvider.providerID).isReady else { return }
+                let waiting = self.recastWhenKokoroArrives
+                self.recastWhenKokoroArrives = []
+                for id in waiting { await self.recast(id, providerID: KokoroProvider.providerID) }
+            }
         }
     }
 
@@ -124,6 +134,29 @@ final class AppModel {
               engine.mode == .listen || !script.myCharacterIDs.isEmpty else { return }
         engine.jump(to: line, in: script.id)
         engine.clearError() // a line with nothing left to rehearse after it just stays unplaced
+    }
+
+    /// Scripts to cast with Kokoro as soon as it's downloaded (see `VoicesBanner`).
+    @ObservationIgnored var recastWhenKokoroArrives: Set<UUID> = []
+
+    /// Whether everyone in a script is still read by Apple's built-in voices (or by nobody yet).
+    func usesOnlyAppleVoices(_ script: Script) -> Bool {
+        let cast = script.characters.filter(\.isIndividual).map(\.voice) + [script.narrator]
+        return cast.allSatisfy { $0 == nil || $0?.providerID == AppleSpeechProvider.providerID }
+    }
+
+    /// Casts a whole script afresh with one kind of voice.
+    func recast(_ id: UUID, providerID: String) async {
+        guard var copy = store.script(id) else { return }
+        await voices.autoCast(&copy, providerID: providerID)
+        // Write only the voices, by character, into the script that was cast — even if
+        // another script was selected or the cast was edited while voices loaded.
+        let cast = Dictionary(uniqueKeysWithValues: copy.characters.map { ($0.id, $0.voice) })
+        update(id) { s in
+            for i in s.characters.indices { if let v = cast[s.characters[i].id] { s.characters[i].voice = v } }
+            s.narrator = copy.narrator
+        }
+        if let error = voices.catalogErrors[providerID] { alert = error }
     }
 
     /// The default voice provider, or Apple's voices when it isn't set up (not signed in, model not downloaded), so a new
@@ -461,9 +494,9 @@ final class AppModel {
         }
     }
 
+    /// One of the character's own lines, so the voice is heard saying what it will say.
     private func sampleLine(for role: Role?) -> String {
-        guard let role, let script = selectedScript,
-              let line = script.blocks.first(where: { $0.characterID == role.id && $0.spokenText.count > 12 })?.spokenText
+        guard let role, let script = selectedScript, let line = ScriptCasting.auditionLine(for: role.id, in: script), line.count > 12
         else { return "Hello! This is how I'll sound in your rehearsal." }
         return line
     }

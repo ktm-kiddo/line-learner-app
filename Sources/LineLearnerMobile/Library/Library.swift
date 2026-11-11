@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import LineLearnerCore
+#if canImport(KokoroVoice)
+import KokoroVoice
+#endif
 
 /// The scripts on this phone, with the audio that came with them.
 ///
@@ -153,6 +156,16 @@ final class Library {
         audioVersion += 1
     }
 
+    /// Forgets the audio of one speaker's lines (they've been given another voice).
+    func removeAudio(for speaker: Speaker, in scriptID: UUID) {
+        guard var index = (try? Data(contentsOf: indexURL(scriptID))).flatMap({ try? Self.decoder.decode(ClipIndex.self, from: $0) }) else { return }
+        let who = ClipIndex.speakerKey(speaker)
+        index.entries.removeAll { $0.speaker == who }
+        try? Self.encoder.encode(index).write(to: indexURL(scriptID), options: .atomic)
+        lookups[scriptID] = nil
+        removeUnusedAudio()
+    }
+
     /// Forgets a script's audio, and deletes the clips nothing else uses.
     func removeAudio(for scriptID: UUID) {
         lookups[scriptID] = nil
@@ -250,11 +263,16 @@ final class Library {
         var lastReport = 0.0
         for entry in toCopy {
             try Task.checkCancellation()
-            try archive.extract(entry, to: audioDirectory.appendingPathComponent(entry.name)) { bytes in
+            let file = audioDirectory.appendingPathComponent(entry.name)
+            try archive.extract(entry, to: file) { bytes in
                 done += UInt64(bytes)
                 let fraction = Double(done) / Double(total)
                 if fraction - lastReport >= 0.01 { lastReport = fraction; progress?(fraction) }
             }
+            #if canImport(KokoroVoice)
+            // From a Mac that sends clips uncompressed: kept compressed here (see `ClipEncoding`).
+            try? ClipEncoding.compress(file)
+            #endif
         }
         progress?(1)
         return Unpacked(script: script, index: index, audioFiles: toCopy.count, hadAudio: !audio.isEmpty)

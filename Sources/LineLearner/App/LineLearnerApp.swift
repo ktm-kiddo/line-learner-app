@@ -24,6 +24,8 @@ enum Entry {
             Diagnostics.packageTest(to: URL(fileURLWithPath: file))
         } else if args.contains("--breezetest") {
             BreezeTest.run()
+        } else if let folder = value(after: "--kokorobench") {
+            KokoroTest.bench(model: URL(fileURLWithPath: folder, isDirectory: true))
         } else if args.contains("--kokorotest") {
             KokoroTest.run()
         } else if args.contains("--performtest") {
@@ -45,7 +47,10 @@ struct LineLearnerApp: App {
             RootView()
                 .environment(model)
                 .themed(model.theme)
-                .frame(minWidth: 900, minHeight: 620)
+                // Height only: the width floor comes from the content itself (sidebar + script page +
+                // Cast panel). A fixed `minWidth` here would override it, letting the window open
+                // narrower than its content, which SwiftUI then clips on both sides.
+                .frame(minHeight: 620)
                 .onAppear { appDelegate.model = model }
                 .onChange(of: model.theme, initial: true) { _, theme in theme.apply() }
                 // The first launch comes with a scene to try, and the tutorial.
@@ -53,6 +58,10 @@ struct LineLearnerApp: App {
                 .sheet(isPresented: $model.showTutorial) { TutorialView().environment(model).themed(model.theme) }
         }
         .windowToolbarStyle(.unified)
+        // Opens with room for the sidebar, the page and the Cast panel side by side; it can't be
+        // shrunk below what's showing (hide the sidebar or Cast panel to make it narrower).
+        .defaultSize(width: 1320, height: 860)
+        .windowResizability(.contentMinSize)
         .commands { LineLearnerCommands(model: model) }
 
         Settings {

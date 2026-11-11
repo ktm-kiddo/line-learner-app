@@ -13,6 +13,7 @@ struct CastInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                VoicesBanner(script: script)
                 VStack(spacing: 8) {
                     ForEach(sortedCast) { role in
                         CastRow(script: script, role: role, isExpanded: expanded == role.id) {
@@ -51,38 +52,33 @@ struct CastInspector: View {
     private var autoCast: some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
-            Text("Auto-cast voices").font(.headline)
-            Text("Picks a distinct voice for every character, matching gender and age where it can.")
+            Text("Cast everyone again").font(.headline)
+            Text("Picks a distinct voice for every character, to suit their casting note, gender and age.")
                 .font(.caption).foregroundStyle(.secondary)
+            let ready = model.voices.providers.filter(\.isReady)
             HStack {
-                Picker("Provider", selection: $castingProvider) {
-                    ForEach(model.voices.providers.filter(\.isReady), id: \.id) { p in Text(p.displayName).tag(p.id) }
+                // One kind of voice ready: nothing to choose between.
+                if ready.count > 1 {
+                    Picker("Provider", selection: $castingProvider) {
+                        ForEach(ready, id: \.id) { p in Text(p.displayName).tag(p.id) }
+                    }
+                    .labelsHidden()
                 }
-                .labelsHidden()
                 Button {
                     casting = true
-                    let id = script.id, provider = castingProvider
+                    let id = script.id, provider = ready.contains { $0.id == castingProvider } ? castingProvider : ready.first?.id ?? castingProvider
                     Task {
                         defer { casting = false }
-                        guard var copy = model.store.script(id) else { return }
-                        await model.voices.autoCast(&copy, providerID: provider)
-                        // Write only the voices, by character, into the script that was cast — even if
-                        // another script was selected or the cast was edited while voices loaded.
-                        let cast = Dictionary(uniqueKeysWithValues: copy.characters.map { ($0.id, $0.voice) })
-                        model.update(id) { s in
-                            for i in s.characters.indices { if let v = cast[s.characters[i].id] { s.characters[i].voice = v } }
-                            s.narrator = copy.narrator
-                        }
-                        if let error = model.voices.catalogErrors[provider] { model.alert = error }
+                        await model.recast(id, providerID: provider)
                     }
                 } label: {
                     if casting { ProgressView().controlSize(.small) } else { Label("Cast", systemImage: "wand.and.stars") }
                 }
-                .disabled(casting || !model.voices.provider(castingProvider).isReady)
+                .disabled(casting || ready.isEmpty)
             }
             // Voices that aren't set up yet: one click to where they're downloaded or signed in to.
-            let notReady = model.voices.providers.filter { !$0.isReady }
-            if !notReady.isEmpty {
+            let notReady = model.voices.providers.filter { !$0.isReady && $0.id != KokoroProvider.providerID }
+            if !notReady.isEmpty, model.settings.advancedVoices {
                 Menu("More Voices") {
                     ForEach(notReady, id: \.id) { p in
                         Button(p.setupLabel) {
@@ -151,7 +147,7 @@ private struct CastRow: View {
                 .help(isExpanded ? "Hide voice settings" : "Voice settings")
             }
             if role.isIndividual {
-                VoicePicker(selection: role.voice, role: role) { voice in
+                VoicePicker(selection: role.voice, role: role, script: script) { voice in
                     model.update { s in if let i = s.characters.firstIndex(where: { $0.id == role.id }) { s.characters[i].voice = voice } }
                 }
             } else {
@@ -330,34 +326,54 @@ struct VoicePicker: View {
     @Environment(AppModel.self) private var model
     let selection: VoiceSelection?
     let role: Role?
+    /// The script the character is in, for auditions (none for the narrator).
+    var script: Script? = nil
     let onSelect: (VoiceSelection) -> Void
+    @State private var auditioning = false
+
+    /// The kind of voice to audition: the one they have, unless it's a designed voice (Breeze
+    /// has ↻ for another) or isn't on offer here.
+    private var auditionProvider: String? {
+        guard role?.isIndividual == true, script != nil else { return nil }
+        let ready = model.voices.providers.filter(\.isReady).map(\.id).filter { $0 != BreezeProvider.providerID }
+        if let current = selection?.providerID, ready.contains(current) { return current }
+        return selection?.providerID == BreezeProvider.providerID ? nil : ready.first
+    }
+
+    @ViewBuilder private func voiceButtons(_ provider: any SpeechProvider) -> some View {
+        let voices = model.voices.voiceCatalog[provider.id] ?? []
+        if voices.isEmpty {
+            Button(model.voices.catalogErrors[provider.id] ?? "Load voices…") {
+                Task { await model.voices.loadVoices(provider.id, force: true) }
+            }
+        }
+        ForEach(voices) { voice in
+            Button {
+                var v = VoiceSelection(providerID: provider.id, voiceID: voice.id, displayName: voice.name, model: model.voices.model(for: provider.id))
+                if let current = selection { v.rate = current.rate; if provider.supportsPitch { v.pitch = current.pitch } }
+                onSelect(v)
+            } label: {
+                let mark = selection?.voiceID == voice.id && selection?.providerID == provider.id
+                Label("\(voice.name)\(voice.detail.isEmpty ? "" : " — \(voice.detail)")", systemImage: mark ? "checkmark" : genderSymbol(voice.gender))
+            }
+        }
+    }
 
     var body: some View {
         HStack(spacing: 8) {
             Menu {
-                ForEach(model.voices.providers.filter(\.isReady), id: \.id) { provider in
-                    Menu(provider.displayName) {
-                        let voices = model.voices.voiceCatalog[provider.id] ?? []
-                        if voices.isEmpty {
-                            Button(model.voices.catalogErrors[provider.id] ?? "Load voices…") {
-                                Task { await model.voices.loadVoices(provider.id, force: true) }
-                            }
-                        }
-                        ForEach(voices) { voice in
-                            Button {
-                                var v = VoiceSelection(providerID: provider.id, voiceID: voice.id, displayName: voice.name, model: model.voices.model(for: provider.id))
-                                if let current = selection { v.rate = current.rate; if provider.supportsPitch { v.pitch = current.pitch } }
-                                onSelect(v)
-                            } label: {
-                                let mark = selection?.voiceID == voice.id && selection?.providerID == provider.id
-                                Label("\(voice.name)\(voice.detail.isEmpty ? "" : " — \(voice.detail)")", systemImage: mark ? "checkmark" : genderSymbol(voice.gender))
-                            }
-                        }
+                let ready = model.voices.providers.filter(\.isReady)
+                if ready.count == 1, let only = ready.first {
+                    // One kind of voice: its voices, with no menu to go through first.
+                    voiceButtons(only)
+                } else {
+                    ForEach(ready, id: \.id) { provider in
+                        Menu(provider.displayName) { voiceButtons(provider) }
                     }
                 }
                 // Not set up yet: say what it takes, and go straight there.
                 let notReady = model.voices.providers.filter { !$0.isReady }
-                if !notReady.isEmpty {
+                if !notReady.isEmpty, model.settings.advancedVoices {
                     Section("More Voices") {
                         ForEach(notReady, id: \.id) { provider in
                             Button(provider.setupLabel) {
@@ -398,6 +414,17 @@ struct VoicePicker: View {
             .foregroundStyle(.secondary)
             .disabled(selection == nil)
             .help("Preview this voice")
+            if let role, let script, let provider = auditionProvider {
+                Button { auditioning = true } label: {
+                    Image(systemName: "person.wave.2.fill").font(.system(size: 14))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Audition other voices for \(role.displayName)")
+                .popover(isPresented: $auditioning, arrowEdge: .trailing) {
+                    AuditionList(script: script, role: role, providerID: provider) { voice in onSelect(voice) }
+                }
+            }
             // Breeze designs the voice from the casting note: ↻ designs a different one for it.
             if let selection, selection.providerID == BreezeProvider.providerID {
                 Button {

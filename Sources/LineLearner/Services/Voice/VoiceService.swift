@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KokoroVoice
 import Observation
 import LineLearnerCore
 
@@ -61,9 +62,31 @@ final class VoiceService {
         signInVersion += 1
     }
 
-    static let providerIDs = [AppleSpeechProvider.providerID, BreezeProvider.providerID, KokoroProvider.providerID, OpenRouterProvider.providerID]
+    /// Every kind of voice this build can make. The Mac App Store build has the two that need
+    /// nothing run or signed in to outside the app.
+    static let providerIDs: [String] = {
+        #if APP_STORE
+        [KokoroProvider.providerID, AppleSpeechProvider.providerID]
+        #else
+        [AppleSpeechProvider.providerID, BreezeProvider.providerID, KokoroProvider.providerID, OpenRouterProvider.providerID]
+        #endif
+    }()
 
-    var providers: [any SpeechProvider] { Self.providerIDs.map(provider) }
+    /// The kinds of voice on offer: Kokoro and Apple's, and the rest once asked for in Settings.
+    var providers: [any SpeechProvider] {
+        (settings.advancedVoices ? Self.providerIDs : [KokoroProvider.providerID, AppleSpeechProvider.providerID]).map(provider)
+    }
+
+    /// Voices to audition for a character with one kind of voice (see `ScriptCasting.auditions`).
+    func auditions(for role: Role, in script: Script, providerID: String, count: Int = 4) -> [VoiceSelection] {
+        let p = provider(providerID)
+        let offered = (voiceCatalog[providerID] ?? []).map {
+            ScriptCasting.Voice(id: $0.id, name: $0.name, gender: $0.gender, age: $0.age, quality: $0.quality, locale: $0.locale,
+                                description: VoiceCasting.description(of: $0, providerID: providerID))
+        }
+        return ScriptCasting.auditions(for: role.id, in: script, voices: offered, providerID: providerID, model: model(for: providerID),
+                                       supportsPitch: p.supportsPitch, count: count)
+    }
 
     func model(for providerID: String) -> String? {
         providerID == OpenRouterProvider.providerID ? OpenRouterSpeechCatalog.current(settings.openRouterTTSModel) : nil
@@ -171,6 +194,8 @@ final class VoiceService {
             let temp = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
             do {
                 try await provider.synthesize(request, to: temp)
+                // Kept compressed (Kokoro's already are; Apple's voices and pitch shifts aren't).
+                try await Task.detached(priority: .userInitiated) { try ClipEncoding.compress(temp) }.value
             } catch {
                 try? FileManager.default.removeItem(at: temp) // never leave a half-written clip behind
                 throw error
@@ -234,6 +259,20 @@ final class VoiceService {
     func refreshCacheSize() {
         let files = (try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         cacheBytes = files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    /// Clips rendered before they were stored compressed (`ClipEncoding`), compressed in the
+    /// background, once; they play as they are meanwhile. Recordings stay at full quality: they
+    /// can't be made again (packages carry them compressed).
+    func compressOldClips() {
+        let done = "compressedClips"
+        guard !UserDefaults.standard.bool(forKey: done) else { return }
+        let directories = [cacheDirectory, speedDirectory]
+        Task {
+            _ = await Task.detached(priority: .utility) { ClipEncoding.compressAll(in: directories) }.value
+            UserDefaults.standard.set(true, forKey: done)
+            refreshCacheSize()
+        }
     }
 
     func clearCache() {

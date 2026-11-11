@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KokoroVoice
 import Observation
 
 /// A voice model that runs entirely on this Mac, downloaded when the user asks for it.
@@ -68,30 +69,17 @@ nonisolated struct LocalModel: Identifiable, Sendable {
 }
 
 nonisolated enum LocalModelCatalog {
-    /// sherpa-onnx: the open-source engine (Apache-2.0) that runs Kokoro. Pinned: the app's
-    /// struct layouts (CSherpaOnnx) match exactly this version.
-    static let sherpa = LocalModel.Part(
-        name: "Speech engine",
-        source: .archive(url: URL(string: "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2")!,
-                         sha256: "ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948",
-                         root: "sherpa-onnx-v1.13.8-osx-arm64-shared-lib/lib"),
-        bytes: 8_773_198,
-        folder: "sherpa-onnx-1.13.8",
-        required: ["libsherpa-onnx-c-api.dylib", "libonnxruntime.dylib"])
-
     static let kokoroVoices = LocalModel.Part(
         name: "Kokoro v1.0 voices",
-        source: .archive(url: URL(string: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2")!,
-                         sha256: "c5f7e2d2caf082bc1d20fb70334a61d99d20b484500aad32e7cf84c128ea3298",
-                         root: "kokoro-multi-lang-v1_0"),
-        bytes: 349_906_910,
-        folder: "kokoro-v1.0",
+        source: .archive(url: KokoroModel.standard.archive, sha256: KokoroModel.standard.sha256, root: "kokoro-multi-lang-v1_0"),
+        bytes: KokoroModel.standard.bytes,
+        folder: KokoroModel.standard.folderName,
         required: ["model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "espeak-ng-data/phontab"])
 
     static let kokoro = LocalModel(
         id: "kokoro-v1.0",
         providerID: KokoroProvider.providerID,
-        origin: "Downloads from the sherpa-onnx project on GitHub, is checked, and is ready in a minute or two on a good connection.",
+        origin: "The voices download from the sherpa-onnx project on GitHub, are checked, and are ready in a minute or two on a good connection.",
         name: "Kokoro",
         tagline: "Natural, expressive voices that run entirely on this Mac.",
         facts: [
@@ -101,7 +89,7 @@ nonisolated enum LocalModelCatalog {
             "About 4× faster than real time on Apple silicon",
         ],
         credit: "Kokoro-82M by hexgrad (Apache-2.0), run with sherpa-onnx (Apache-2.0) and espeak-ng (GPL-3.0).",
-        parts: [sherpa, kokoroVoices])
+        parts: [kokoroVoices])
 
     /// uv (Astral, MIT/Apache-2.0): builds Breeze's private Python without touching the system's.
     static let uv = LocalModel.Part(
@@ -173,12 +161,18 @@ nonisolated enum LocalModelCatalog {
         note: "Slow: about 8–12 seconds a line (and ~10 GB of memory while working), so a short play takes under an hour and a full-length one several hours. Render ahead with Prepare Audio, overnight if need be; lines already made are kept.",
         minimumMemoryGB: 16)
 
-    static let all = [breeze, kokoro]
+    /// Kokoro first: it's the one for nearly everyone. (Breeze runs a Python of its own, which
+    /// the Mac App Store doesn't allow.)
+    static let all: [LocalModel] = {
+        #if APP_STORE
+        [kokoro]
+        #else
+        [kokoro, breeze]
+        #endif
+    }()
 
     /// `LL_MODELS_DIR` points tests at a scratch folder, so they never touch the user's models.
-    static let directory: URL = ProcessInfo.processInfo.environment["LL_MODELS_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("LineLearner/Models", isDirectory: true)
+    static let directory = KokoroModel.directory
 
     static func folder(_ part: LocalModel.Part) -> URL { directory.appendingPathComponent(part.folder, isDirectory: true) }
     static func folder(named name: String) -> URL { directory.appendingPathComponent(name, isDirectory: true) }

@@ -24,6 +24,9 @@ final class AppSettings {
 
     // MARK: Voices
     var defaultProviderID: String { didSet { save(defaultProviderID, "defaultProviderID") } }
+    /// Offers the other kinds of voices (Breeze, Apple's, the cloud's) as well as Kokoro. Off
+    /// unless you already use one: most people only ever need the one kind.
+    var advancedVoices: Bool { didSet { save(advancedVoices, "advancedVoices") } }
     var openRouterTTSModel: String { didSet { save(openRouterTTSModel, "openRouterTTSModel") } }
 
     // MARK: Appearance
@@ -64,9 +67,16 @@ final class AppSettings {
 
         // The retired local-server option ran Kokoro: now the built-in Kokoro. Services once
         // reached with an API key of their own are gone.
-        let provider = value("defaultProviderID", AppleSpeechProvider.providerID)
-        defaultProviderID = provider == KokoroProvider.legacyProviderID ? KokoroProvider.providerID
+        let provider = value("defaultProviderID", KokoroProvider.providerID)
+        let chosen = provider == KokoroProvider.legacyProviderID ? KokoroProvider.providerID
             : RetiredProvider.names[provider] != nil ? AppleSpeechProvider.providerID : provider
+        defaultProviderID = chosen
+        #if APP_STORE
+        advancedVoices = false
+        #else
+        advancedVoices = value("advancedVoices", ![KokoroProvider.providerID, AppleSpeechProvider.providerID].contains(chosen)
+                               || LocalModelCatalog.isInstalled(LocalModelCatalog.breeze) || OpenRouterKey.get() != nil)
+        #endif
         let savedTTS = value("openRouterTTSModel", OpenRouterSpeechCatalog.defaultModel)
         // Move people off models OpenRouter has retired, or that have a better successor.
         openRouterTTSModel = OpenRouterSpeechCatalog.retiredModels.contains(savedTTS) ? OpenRouterSpeechCatalog.defaultModel

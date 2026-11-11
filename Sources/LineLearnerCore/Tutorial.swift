@@ -18,16 +18,16 @@ public enum Tutorial {
         case .mac:
             Page(symbol: "iphone.and.arrow.forward",
                  title: "Take It With You",
-                 body: "Choose Share Script with Audio and AirDrop it to your iPhone to rehearse anywhere, with the same voices. With Greenroom Supporter, it comes to your Apple Watch too.")
+                 body: "Choose Send Script in the Export menu and AirDrop it to your iPhone: Greenroom there reads it with the same voices. With Greenroom Supporter, it comes to your Apple Watch too.")
         case .iPhone:
             Page(symbol: "applewatch",
                  title: "On Your Wrist and Your Mac",
-                 body: "With Greenroom Supporter, rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac makes richer AI voices and shares scripts here with them.")
+                 body: "With Greenroom Supporter, rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac has the same voices, and can send its scripts here.")
         case .iPad:
             // An iPad can't pair with an Apple Watch.
             Page(symbol: "laptopcomputer.and.arrow.down",
-                 title: "Voices from Your Mac",
-                 body: "Greenroom on a Mac makes richer AI voices. Choose Share Script with Audio there and AirDrop it here to rehearse with the same voices.")
+                 title: "On Your Mac Too",
+                 body: "Greenroom on a Mac has the same voices. Choose Send Script there and AirDrop it here to carry on where you left off.")
         }
         return [
             Page(symbol: "theatermasks",
@@ -42,7 +42,7 @@ public enum Tutorial {
                  title: "Choose Your Part",
                  body: mac
                     ? "In the Cast panel, click the masks next to the character you're playing. Each of the others gets a voice of their own, which you can change."
-                    : "Tap the person button at the top of a script and choose who you're playing. Everyone else gets a voice of their own."),
+                    : "Tap the person button at the top of a script and choose who you're playing. Everyone else gets a voice to suit them: tap a character there to hear others."),
             Page(symbol: "headphones",
                  title: "Listen",
                  body: mac

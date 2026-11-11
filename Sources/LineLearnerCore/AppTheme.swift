@@ -11,7 +11,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case ghostLight
     /// The stage manager's copy of the script: cream paper, typeset.
     case promptBook
-    /// The house curtain: deep red and gold.
+    /// The house curtain in the dark before it rises: a muted, warm near-black with brass.
     case curtainUp
 
     public var id: String { rawValue }
@@ -30,7 +30,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .standard: "Light or dark, as your device is set."
         case .ghostLight: "A dark stage and one warm bulb."
         case .promptBook: "Cream paper and printed type."
-        case .curtainUp: "Red velvet and gold."
+        case .curtainUp: "Dark velvet and brass."
         }
     }
 
@@ -61,9 +61,9 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     public var pageRGB: RGB? {
         switch self {
         case .standard: nil
-        case .ghostLight: RGB(0.04, 0.04, 0.06)
-        case .promptBook: RGB(0.97, 0.94, 0.86)
-        case .curtainUp: RGB(0.17, 0.02, 0.05)
+        case .ghostLight: RGB(0.078, 0.078, 0.078)
+        case .promptBook: RGB(0.945, 0.930, 0.900)
+        case .curtainUp: RGB(0.128, 0.082, 0.090)
         }
     }
 
@@ -71,9 +71,9 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     public var cardRGB: RGB? {
         switch self {
         case .standard: nil
-        case .ghostLight: RGB(0.10, 0.10, 0.13)
-        case .promptBook: RGB(0.99, 0.97, 0.92)
-        case .curtainUp: RGB(0.25, 0.04, 0.08)
+        case .ghostLight: RGB(0.128, 0.127, 0.124)
+        case .promptBook: RGB(0.985, 0.978, 0.962)
+        case .curtainUp: RGB(0.180, 0.122, 0.132)
         }
     }
 
@@ -81,9 +81,9 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     public var tintRGB: RGB? {
         switch self {
         case .standard: nil
-        case .ghostLight: RGB(1.00, 0.78, 0.36)
-        case .promptBook: RGB(0.56, 0.24, 0.10)
-        case .curtainUp: RGB(0.93, 0.76, 0.38)
+        case .ghostLight: RGB(0.96, 0.80, 0.54)
+        case .promptBook: RGB(0.47, 0.31, 0.22)
+        case .curtainUp: RGB(0.84, 0.69, 0.48)
         }
     }
 

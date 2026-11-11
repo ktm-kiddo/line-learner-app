@@ -13,9 +13,16 @@ struct LibraryView: View {
     var body: some View {
         let scripts = model.library.scripts
         List {
+            // Until the voices are here, an invitation to get them (and their progress as they come).
+            if !model.kokoro.isInstalled, !scripts.isEmpty {
+                Section {
+                    VoicesDownloadRow()
+                        .listRowBackground(model.theme.card)
+                }
+            }
             ForEach(scripts) { script in
                 NavigationLink(value: script.id) {
-                    ScriptRow(script: script, hasAudio: model.library.hasAudio(script.id))
+                    ScriptRow(script: script, hasAudio: model.library.hasAudio(script.id) || model.voices.hasKokoro)
                 }
                 .swipeActions {
                     Button { deleting = script } label: { Label("Delete", systemImage: "trash") }
@@ -30,8 +37,8 @@ struct LibraryView: View {
                 Section {
                 } footer: {
                     let audio = model.library.audioBytes
-                    Text("Add a script with +: a PDF or other file, a scan of the pages, or pasted text. With Greenroom on a Mac, choose Share Script with Audio and AirDrop it here to bring the Mac's AI voices."
-                         + (audio > 0 ? " Audio from the Mac on this \(Screen.deviceName): \(ByteCountFormatter.string(fromByteCount: audio, countStyle: .file))." : ""))
+                    Text("Add a script with +: a PDF or other file, a scan of the pages, or pasted text."
+                         + (audio > 0 ? " Audio that came with scripts: \(ByteCountFormatter.string(fromByteCount: audio, countStyle: .file))." : ""))
                 }
             }
         }
@@ -42,7 +49,7 @@ struct LibraryView: View {
                 ContentUnavailableView {
                     Label("No Scripts Yet", systemImage: "theatermasks")
                 } description: {
-                    Text("Add a script from a PDF or other file, scan the pages, or paste the text. Or share one from Greenroom on your Mac, with its AI voices.")
+                    Text("Add a script from a PDF or other file, scan the pages, or paste the text.")
                 } actions: {
                     Button("Add a Script") { model.adding = .init() }
                         .buttonStyle(.borderedProminent)
@@ -99,7 +106,7 @@ private struct ScriptRow: View {
             Spacer(minLength: 0)
             Image(systemName: hasAudio ? "waveform" : "waveform.slash")
                 .foregroundStyle(hasAudio ? AnyShapeStyle(Theme.go) : AnyShapeStyle(.tertiary))
-                .accessibilityLabel(hasAudio ? "Has voices from the Mac" : "Read by this \(Screen.deviceName)'s voices")
+                .accessibilityLabel(hasAudio ? "Read by natural voices" : "Read by this \(Screen.deviceName)'s built-in voices")
         }
         .padding(.vertical, 4)
     }

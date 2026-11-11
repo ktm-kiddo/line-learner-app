@@ -119,7 +119,7 @@ struct ScriptView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 RehearsalBar(script: script) { sheet = .cast }
-                    .frame(maxWidth: Self.pageWidth)
+                    .spanningLopsidedInsets(otherwiseMaxWidth: Self.pageWidth)
             }
         }
         .onChange(of: engine.isActive) { _, active in Screen.keepAwake(active) }

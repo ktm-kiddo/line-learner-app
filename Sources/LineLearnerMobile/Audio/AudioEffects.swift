@@ -1,4 +1,7 @@
 import AVFoundation
+#if canImport(KokoroVoice)
+import KokoroVoice
+#endif
 import Foundation
 
 /// Offline audio processing, as on the Mac: high-quality speed changes, and the loudness and
@@ -73,12 +76,19 @@ nonisolated extension AudioEffects {
 nonisolated extension AudioEffects {
     /// Changes speed without changing pitch, offline, with Apple's highest-quality ("spectral")
     /// time-stretch. Far cleaner than stretching live during playback, which is what made sped-up
-    /// rehearsals sound warbly. Output: 48 kHz mono float CAF.
+    /// rehearsals sound warbly. Output: a compressed clip (`ClipEncoding`), mono, at the
+    /// source's sample rate (there's nothing above it to keep).
     @concurrent
     static func stretch(_ source: URL, to destination: URL, rate: Double) async throws {
+        // Stretched from uncompressed audio: a compressed track comes out too long (`ClipEncoding.decode`).
+        var source = source
+        let decoded = FileManager.default.temporaryDirectory.appendingPathComponent("stretch-\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: decoded) }
+        if !ClipEncoding.isUncompressed(source), (try? ClipEncoding.decode(source, to: decoded)) != nil { source = decoded }
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw CocoaError(.fileReadCorruptFile) }
         let duration = try await asset.load(.duration)
+        let sampleRate = (try? AVAudioFile(forReading: source))?.fileFormat.sampleRate ?? 48_000
         let composition = AVMutableComposition()
         guard let scaled = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw CocoaError(.fileWriteUnknown) }
         let range = CMTimeRange(start: .zero, duration: duration)
@@ -88,16 +98,16 @@ nonisolated extension AudioEffects {
         let reader = try AVAssetReader(asset: composition)
         let output = AVAssetReaderAudioMixOutput(audioTracks: [scaled], audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-            AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
         ])
         output.audioTimePitchAlgorithm = .spectral
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: true)!
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: true)!
         let temp = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".caf")
         defer { try? FileManager.default.removeItem(at: temp) } // gone already on success (moved)
         do {
-            let file = try AVAudioFile(forWriting: temp, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: true)
+            let file = try ClipEncoding.create(temp, format: format)
             while let sample = output.copyNextSampleBuffer() {
                 let frames = CMSampleBufferGetNumSamples(sample)
                 guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { continue }
@@ -105,6 +115,7 @@ nonisolated extension AudioEffects {
                 CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
                 try file.write(from: buffer)
             }
+            try ClipEncoding.finish(file)
         }
         guard reader.status == .completed else { try? FileManager.default.removeItem(at: temp); throw reader.error ?? CocoaError(.fileReadUnknown) }
         try? FileManager.default.removeItem(at: destination)

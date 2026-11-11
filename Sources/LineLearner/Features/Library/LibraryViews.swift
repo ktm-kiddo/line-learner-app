@@ -24,7 +24,7 @@ struct RootView: View {
                 // carry over from the previous one.
                 ScriptWorkspace(script: script).id(script.id)
             } else {
-                WelcomeView()
+                WelcomeView().frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .sheet(isPresented: $model.showImport, onDismiss: { importURL = nil }) {
@@ -88,6 +88,7 @@ private struct Sidebar: View {
                             Button("Rename…") { renameText = script.title; renaming = script.id }
                             Button("Duplicate") { model.store.duplicate(script.id) }
                             Button("Prepare All Audio…") { model.selectedScriptID = script.id; model.showPrepareAudio = true }
+                            SendScriptLink(script: script)
                             Button("Share with Audio…") { model.selectedScriptID = script.id; model.exportPackage() }
                             Button("Re-analyse Script…") { model.reanalysisRequest = script.id }
                             Divider()
@@ -388,6 +389,7 @@ struct ScriptWorkspace: View {
                 .help("Blocks the analyser wasn't sure about, and re-analysis. Right-click any block to fix it by hand.")
                 AudioReadinessButton(script: script)
                 Menu {
+                    SendScriptLink(script: script)
                     Button("Audio…", systemImage: "waveform") { model.showExport = true }
                     Button("Share Script with Audio…", systemImage: "shippingbox") { model.exportPackage() }
                     Divider()

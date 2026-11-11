@@ -36,19 +36,20 @@ let package = Package(
             url: "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-ios-static-xcframework-1.28.2.xcframework.zip",
             checksum: "2c2299acbb461d26d4bac4bc85985d40e7c7177ed6072703ae0846d88b0b4599"
         ),
+        .target(name: "CBZip2", linkerSettings: [.linkedLibrary("bz2")]),
         // Kokoro, the voices of both apps: the engine, and downloading its voices. Not on the watch,
         // which plays what the iPhone made.
         .target(
             name: "KokoroVoice",
             dependencies: [
-                "LineLearnerCore",
+                "LineLearnerCore", "CBZip2",
                 .target(name: "SherpaOnnxMacOS", condition: .when(platforms: [.macOS])),
                 .target(name: "OnnxruntimeMacOS", condition: .when(platforms: [.macOS])),
                 .target(name: "SherpaOnnxIOS", condition: .when(platforms: [.iOS])),
                 .target(name: "OnnxruntimeIOS", condition: .when(platforms: [.iOS])),
             ],
             linkerSettings: [
-                .linkedLibrary("c++"), .linkedLibrary("bz2"),
+                .linkedLibrary("c++"),
                 .linkedFramework("CoreML"), .linkedFramework("Accelerate"),
             ]
         ),
@@ -77,6 +78,7 @@ let package = Package(
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(name: "LineLearnerCoreTests", dependencies: ["LineLearnerCore"]),
+        .testTarget(name: "KokoroVoiceTests", dependencies: ["KokoroVoice", "LineLearnerCore"]),
         .testTarget(name: "LineLearnerMobileTests", dependencies: ["LineLearnerMobile", "LineLearnerCore"]),
         .testTarget(name: "LineLearnerWatchTests", dependencies: ["LineLearnerWatch", "LineLearnerCore"]),
     ]

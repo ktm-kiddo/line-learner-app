@@ -1,11 +1,53 @@
+import AVFoundation
 import AppKit
 import Foundation
+import KokoroVoice
 import LineLearnerCore
 
 /// `LL_MODELS_DIR=<scratch> LineLearner --kokorotest`: the whole local-voice path for real —
 /// download (with progress and cancel), checksum, unpack, speech in American and British voices
 /// (checked by transcribing it back), speed and pitch, casting, and deletion. Downloads ~360 MB.
 enum KokoroTest {
+    /// `[LL_KOKORO_THREADS=2] LineLearner --kokorobench <model folder>`: how fast a model renders,
+    /// as audio seconds made per second, and the memory it takes. The folder is named as
+    /// `KokoroModel` names it ("kokoro-v1.0", "kokoro-v1.0-int8").
+    static func bench(model: URL) {
+        Headless.run {
+            let out = FileManager.default.temporaryDirectory.appendingPathComponent("kokorobench-\(UUID().uuidString)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: out) }
+            let lines = [
+                "Talk?",
+                "I only wanted to see what was inside the box, that's all.",
+                "You can't just open it. It isn't ours, and you know perfectly well what happened the last time somebody in this family went poking about in things that didn't belong to them.",
+                "Fine. But if it starts ticking, I'm leaving, and I'm taking the good chairs with me.",
+            ]
+            func memory() -> Double {
+                var info = task_vm_info_data_t()
+                var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+                _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+                return Double(info.phys_footprint) / 1e6
+            }
+            let before = memory()
+            var loadTime = 0.0, audio = 0.0, time = 0.0
+            for (i, line) in lines.enumerated() {
+                let url = out.appendingPathComponent("\(i).caf")
+                let start = Date()
+                do {
+                    try await KokoroEngine.shared.render(line, voice: i.isMultiple(of: 2) ? "af_heart" : "bm_george", speed: 1, to: url, model: model)
+                } catch {
+                    print("failed: \(error.localizedDescription)"); exit(1)
+                }
+                let took = Date().timeIntervalSince(start)
+                let seconds = (try? AVAudioFile(forReading: url)).map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
+                if i == 0 { loadTime = took } else { audio += seconds; time += took }
+                print(String(format: "  %5.2f s for %5.2f s of audio  %@", took, seconds, String(line.prefix(40))))
+            }
+            print(String(format: "%@: first line (with loading) %.2f s; then %.1f× real time; memory +%.0f MB",
+                         model.lastPathComponent, loadTime, audio / max(time, 0.001), memory() - before))
+        }
+    }
+
     static func run() {
         Headless.run {
             let checks = Checklist()
@@ -49,7 +91,7 @@ enum KokoroTest {
                 if case .failed(let message) = models.state(kokoro) { check(false, "install failed: \(message)"); exit(1) }
                 try? await Task.sleep(for: .milliseconds(200))
             }
-            check(sawProgress || LocalModelCatalog.isInstalled(LocalModelCatalog.sherpa), "download progress reported")
+            check(sawProgress || already, "download progress reported")
             check(sawInstalling || already, already ? "already installed" : "checked and unpacked")
             if case let .installed(bytes) = models.state(kokoro) {
                 check(bytes > 300_000_000, String(format: "installed: %.0f MB in %.0f s", Double(bytes) / 1e6, Date().timeIntervalSince(started)))
@@ -90,7 +132,7 @@ enum KokoroTest {
             fast.voice.pitch = 1.3
             let pitchURL = out.appendingPathComponent("pitch.caf")
             try? await provider.synthesize(fast, to: pitchURL)
-            check(abs(ClipPlayer.duration(of: pitchURL) - normal) < 0.3, "pitched up for a child, same length")
+            check(abs(ClipPlayer.duration(of: pitchURL) - normal) < 0.3, "pitch shifted, same length")
 
             print("Casting")
             let parsed = ScriptParser().parse(SampleScript.fountain)
@@ -106,8 +148,8 @@ enum KokoroTest {
             print("Delete")
             if ProcessInfo.processInfo.environment["LL_KEEP_MODEL"] == nil {
                 await models.delete(kokoro)
-                check(!LocalModelCatalog.isInstalled(kokoro) && !FileManager.default.fileExists(atPath: LocalModelCatalog.folder(LocalModelCatalog.sherpa).path),
-                      "deleting removes the model and the engine")
+                check(!LocalModelCatalog.isInstalled(kokoro) && !FileManager.default.fileExists(atPath: LocalModelCatalog.folder(LocalModelCatalog.kokoroVoices).path),
+                      "deleting removes the voices")
                 check((try? await provider.voices()) == nil, "Kokoro is no longer offered")
             } else {
                 print("    kept (LL_KEEP_MODEL)")

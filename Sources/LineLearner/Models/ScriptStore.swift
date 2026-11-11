@@ -17,7 +17,7 @@ final class ScriptStore {
     @ObservationIgnored private var deleted: Set<UUID> = []
     @ObservationIgnored let directory: URL
 
-    static let fileExtension = "linelearner"
+    nonisolated static let fileExtension = "linelearner"
 
     init(directory: URL? = nil) {
         let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

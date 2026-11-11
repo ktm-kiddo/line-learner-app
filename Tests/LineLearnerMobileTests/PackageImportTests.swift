@@ -150,10 +150,13 @@ struct PackageImportTests {
         // A cue-drill cue that wasn't shared plays the whole line in the character's voice.
         let cue = voices.parts(for: .character(parent), text: "…a second.", direction: "without looking up", fullLine: "Just a second.", in: script)
         #expect(cue.map(\.source) == [.file(library.audioDirectory.appendingPathComponent(hash(2) + ".caf"))])
-        // No audio: this phone's own voice.
+        // No audio: read here, by Kokoro if its voices are on this machine, otherwise a built-in voice.
         let narration = voices.parts(for: .narrator, text: "The lights fade.", direction: nil, in: script)
-        guard case .device(let text, _) = narration.first?.source else { Issue.record("expected a device voice"); return }
-        #expect(text == "The lights fade.")
+        switch narration.first?.source {
+        case .device(let text, _): #expect(!voices.hasKokoro && text == "The lights fade.")
+        case .kokoro(let text, _, _, _): #expect(voices.hasKokoro && text == "The lights fade.")
+        default: Issue.record("expected a voice of this device's")
+        }
         #expect(voices.parts(for: .narrator, text: "//", direction: nil, in: script).isEmpty)
     }
 

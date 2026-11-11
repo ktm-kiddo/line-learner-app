@@ -84,7 +84,7 @@ enum SnapshotRunner {
             if let voice = siri.first {
                 let request = SpeechRequest(text: siriLine, voice: VoiceSelection(providerID: AppleSpeechProvider.providerID, voiceID: voice.id, displayName: voice.name, pitch: 1.3), direction: nil, persona: nil)
                 let url = try? await model.voices.clip(for: request)
-                check(url.map(ClipPlayer.duration) ?? 0 > 1.5, "\(voice.name) pitched up for a child renders")
+                check(url.map(ClipPlayer.duration) ?? 0 > 1.5, "\(voice.name) renders pitch-shifted")
             }
 
             print("Importing files")
@@ -517,7 +517,7 @@ enum SnapshotRunner {
             if !liveLoad { await model.loadSample() }
             let script = model.selectedScript ?? Script(title: "")
             let root: AnyView = switch variant {
-            case "live", "live-import": AnyView(RootView().frame(minWidth: 900, minHeight: 620))
+            case "live", "live-import": AnyView(RootView().frame(minHeight: 620))
             case "workspace": AnyView(NavigationStack { ScriptWorkspace(script: script) })
             case "reader": AnyView(ScriptReaderView(script: script))
             case "bar": AnyView(RehearsalBar(script: script))
@@ -527,6 +527,7 @@ enum SnapshotRunner {
             }
             let controller = NSHostingController(rootView: root.environment(model))
             controller.sceneBridgingOptions = [.toolbars, .title]
+            controller.sizingOptions = [.minSize] // as the app's `.windowResizability(.contentMinSize)`
             let window = NSWindow(contentRect: CGRect(x: -30_000, y: -30_000, width: 1300, height: 860),
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
@@ -534,6 +535,11 @@ enum SnapshotRunner {
             window.toolbarStyle = .unified
             window.setFrame(CGRect(x: -30_000, y: -30_000, width: 1300, height: 860), display: true)
             window.orderFrontRegardless()
+            /// The smallest the window's content can be: it must never open or shrink below this.
+            func reportMinimum(_ label: String) {
+                let min = controller.sizeThatFits(in: CGSize(width: 1, height: 1))
+                print("layoutcheck min \(label): \(Int(min.width))×\(Int(min.height)), window \(Int(window.contentLayoutRect.width))×\(Int(window.contentLayoutRect.height))")
+            }
             try? await Task.sleep(for: .seconds(2))
             if variant == "live-import" {
                 // The real flow: import sheet open over the welcome screen, then Create Script.
@@ -553,8 +559,18 @@ enum SnapshotRunner {
                 await exerciseLayout(model, playing: kid, in: script, pause: .seconds(0.6))
             }
             try? await Task.sleep(for: .seconds(1))
-            window.setContentSize(CGSize(width: 1000, height: 700)) // exercise a resize too
+            reportMinimum("cast panel shown")
+            window.setContentSize(CGSize(width: 900, height: 700)) // exercise a resize below the minimum too
             try? await Task.sleep(for: .seconds(2))
+            reportMinimum("after shrinking to 900")
+            model.showInspector = false
+            try? await Task.sleep(for: .seconds(1))
+            window.setContentSize(CGSize(width: 600, height: 700))
+            try? await Task.sleep(for: .seconds(1))
+            reportMinimum("cast panel hidden, shrunk")
+            model.showInspector = true
+            try? await Task.sleep(for: .seconds(1.5))
+            reportMinimum("cast panel shown again")
             print("layoutcheck \(variant): survived")
         }
     }

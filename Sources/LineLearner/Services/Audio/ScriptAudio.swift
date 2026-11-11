@@ -1,4 +1,5 @@
 import Foundation
+import KokoroVoice
 import Observation
 import LineLearnerCore
 
@@ -299,7 +300,12 @@ enum ScriptPackage {
             var throttle = ProgressThrottle()
             for (file, size) in zip(files, bytes) {
                 try Task.checkCancellation()
-                try FileManager.default.copyItem(at: file, to: audio.appendingPathComponent(file.lastPathComponent))
+                let packed = audio.appendingPathComponent(file.lastPathComponent)
+                // Clips made before they were kept compressed, and recordings (kept here at full
+                // quality), go compressed: a tenth of the size to send, and to keep on the phone.
+                let encoded = file.pathExtension.lowercased() == "caf" && ClipEncoding.isUncompressed(file)
+                    && (try? ClipEncoding.encode(file, to: packed)) != nil
+                if !encoded { try FileManager.default.copyItem(at: file, to: packed) }
                 done += size
                 let snapshot = done
                 if let progress, throttle.due() { await progress(ExportProgress(stage: .gathering, done: snapshot, total: total, files: files.count)) }

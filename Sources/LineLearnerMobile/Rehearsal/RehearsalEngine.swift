@@ -386,7 +386,7 @@ final class RehearsalEngine {
     }
 
     private func prefetch(after index: Int, in script: Script) {
-        let upcoming = steps.dropFirst(index + 1).prefix(4)
+        let upcoming = steps.dropFirst(index + 1).prefix(voices.lookahead)
         let parts = upcoming.flatMap { step -> [Voices.Part] in
             if case .speak(let who, let text, let direction) = step.action {
                 return voices.parts(for: who, text: text, direction: direction, fullLine: fullLine(of: step, in: script), in: script)

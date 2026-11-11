@@ -37,6 +37,7 @@ struct ScenesSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .balancedSideInsets()
         .presentationDetents([.medium, .large])
     }
 
@@ -74,6 +75,50 @@ struct ScenesSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Rehearse just \(title)")
         }
+    }
+}
+
+// MARK: - Even side insets
+
+extension View {
+    /// On a device whose safe area is deeper on one side than the other (a status column down one
+    /// edge of an unfolded phone), pads the shallow side to match, so a sheet's content sits centred
+    /// instead of pushed to one side. A no-op where the sides already match.
+    func balancedSideInsets() -> some View { modifier(BalancedSideInsets()) }
+}
+
+private struct BalancedSideInsets: ViewModifier {
+    @State private var insets = EdgeInsets()
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.leading, max(0, insets.trailing - insets.leading))
+            .safeAreaPadding(.trailing, max(0, insets.leading - insets.trailing))
+            // Read outside the padding above, so it sees the sheet's own insets, not ours.
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+    }
+}
+
+extension View {
+    /// Where one side's safe area is deeper than the other (that same status column), lets this
+    /// view run under it and span the whole screen width, folded or unfolded. Where the sides
+    /// match, it stays inside the safe area, no wider than `otherwiseMaxWidth`.
+    func spanningLopsidedInsets(otherwiseMaxWidth maxWidth: CGFloat = .infinity) -> some View {
+        modifier(SpanningLopsidedInsets(maxWidth: maxWidth))
+    }
+}
+
+private struct SpanningLopsidedInsets: ViewModifier {
+    let maxWidth: CGFloat
+    @State private var lopsided = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: lopsided ? .infinity : maxWidth)
+            .ignoresSafeArea(.container, edges: lopsided ? .horizontal : [])
+            .onGeometryChange(for: Bool.self) {
+                abs($0.safeAreaInsets.leading - $0.safeAreaInsets.trailing) > 1
+            } action: { lopsided = $0 }
     }
 }
 
@@ -117,8 +162,9 @@ struct CastSheet: View {
                             Button("Nobody — Just Listen") { model.playNobody(in: scriptID) }
                         }
                     }
+                    CastVoicesSection(script: script)
                 }
-                .navigationTitle("Your Part")
+                .navigationTitle("Cast")
                 .inlineTitle()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -136,6 +182,8 @@ struct CastSheet: View {
 struct SettingsSheet: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Shown from here: the root's tutorial sheet can't appear while this sheet is up.
+    @State private var showTutorial = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -185,7 +233,10 @@ struct SettingsSheet: View {
                 } header: {
                     Text("Read Aloud")
                 } footer: {
-                    Text("Scripts added here are read aloud by this \(Screen.deviceName)'s built-in voices. Scripts shared from Greenroom on a Mac bring the Mac's AI voices with them.")
+                    Text("What's read aloud besides the lines.")
+                }
+                Section("Voices") {
+                    VoicesDownloadRow(canDelete: true)
                 }
                 Section("Script Text Size") {
                     HStack(spacing: 12) {
@@ -196,7 +247,7 @@ struct SettingsSheet: View {
                     }
                 }
                 Section {
-                    Button { model.showTutorial = true } label: {
+                    Button { showTutorial = true } label: {
                         Label {
                             Text("How Greenroom Works").foregroundStyle(.primary)
                         } icon: {
@@ -242,6 +293,11 @@ struct SettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .sheet(isPresented: $showTutorial) {
+            TutorialView().environment(model).themed(model.theme)
+        }
+        // The tutorial's last page can open the sample scene: get out of its way.
+        .onChange(of: model.path) { dismiss() }
         .onChange(of: settings.readStageDirections) { model.engine.replan() }
         .onChange(of: settings.readSceneHeadings) { model.engine.replan() }
     }

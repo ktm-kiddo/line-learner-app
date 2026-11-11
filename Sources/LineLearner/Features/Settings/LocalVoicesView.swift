@@ -2,28 +2,44 @@ import AppKit
 import SwiftUI
 import LineLearnerCore
 
-/// Settings → Voices: which voices new scripts get, the AI voices that download once and then
-/// run on this Mac, and where Apple's and the cloud's come from.
+/// Settings → Voices: Kokoro, the voices nearly everyone uses, and, once asked for, the other
+/// kinds: which of them new scripts get, and where Breeze's, Apple's and the cloud's come from.
 struct VoiceSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var s = model.settings
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                NewScriptVoices()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Voices to Download").font(.title3.bold())
-                    Text("AI voices that run entirely on this Mac: free, private, and working offline. An iPhone or Apple Watch can't run them, but plays them: share a script with its audio and the voices go with it.")
+                    Text("Natural Voices").font(.title3.bold())
+                    Text("Lifelike voices that run entirely on this Mac: free, private, and working offline. Greenroom on iPhone has the same ones, so a script sounds the same there.")
                         .foregroundStyle(.secondary)
                 }
-                .padding(.top, 4)
-                ForEach(LocalModelCatalog.all) { local in
-                    LocalModelCard(local: local)
+                LocalModelCard(local: LocalModelCatalog.kokoro)
+                NaturalVoicesBannerToggle().padding(.top, 4)
+                #if !APP_STORE
+                Toggle(isOn: $s.advancedVoices) {
+                    Text("Offer other kinds of voices").font(.headline)
+                    Text("Breeze, which designs a voice from a description, Apple's own, and voices made online with an OpenRouter account.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
-                Text("More Voices").font(.title3.bold())
-                    .padding(.top, 4)
-                AppleVoicesCard()
-                CloudVoicesCard()
+                .toggleStyle(.switch)
+                .padding(.top, 4)
+                #endif
+                if s.advancedVoices {
+                    NewScriptVoices()
+                    ForEach(LocalModelCatalog.all.filter { $0.id != LocalModelCatalog.kokoro.id }) { local in
+                        LocalModelCard(local: local)
+                    }
+                    AppleVoicesCard()
+                    #if !APP_STORE
+                    CloudVoicesCard()
+                    #endif
+                } else {
+                    Text("Until Kokoro is downloaded, scripts are read by Apple's built-in voices.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             .padding(20)
         }
@@ -353,7 +369,7 @@ private struct LocalModelCard: View {
                 Label(playing ? "Stop" : "Play", systemImage: playing ? "stop.fill" : "play.fill")
             }
             Spacer()
-            Text("★ best rated. Cast a script with Kokoro from the Cast panel.")
+            Text("★ best rated. Audition voices for a character in the Cast panel.")
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }

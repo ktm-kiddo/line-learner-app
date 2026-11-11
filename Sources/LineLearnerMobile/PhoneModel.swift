@@ -1,6 +1,8 @@
 #if !os(watchOS)
+import AVFoundation
 import Foundation
 import Observation
+import KokoroVoice
 import LineLearnerCore
 
 /// The app's object graph and the actions views share.
@@ -11,6 +13,8 @@ final class PhoneModel {
     let voices: Voices
     let engine: RehearsalEngine
     let supporter: Supporter
+    /// Kokoro's voices: downloading them, and whether they're here.
+    let kokoro: KokoroInstaller
 
     /// The theme on screen: the one chosen, unless it's a supporter's theme and the purchase isn't
     /// (or is no longer) owned.
@@ -66,11 +70,20 @@ final class PhoneModel {
         library = Library(root: root)
         voices = Voices(library: library, settings: settings)
         engine = RehearsalEngine(library: library, voices: voices, settings: settings)
+        kokoro = KokoroInstaller(model: KokoroModel.installed ?? .recommended)
+        kokoro.onChange = { [voices, engine] in
+            voices.refreshKokoro()
+            voices.clearCache()
+            engine.replan()
+        }
         engine.onCursorMove = { [settings] scriptID, blockID in settings.setLastLine(blockID, in: scriptID) }
         // A phone call or an alarm: pause, so the rehearsal doesn't carry on unheard.
         interruptions = AudioSession.onInterruption { [weak self] in self?.engine.pause() }
         nowPlaying = NowPlaying(model: self)
-        if connectsToWatch { watch = WatchLink(model: self) }
+        if connectsToWatch {
+            watch = WatchLink(model: self)
+            compressOldClips(defaults: defaults)
+        }
         #if targetEnvironment(simulator)
         // Testing in the Simulator: `SIMCTL_CHILD_LL_IMPORT=<file> xcrun simctl launch …` imports it at launch.
         if let file = ProcessInfo.processInfo.environment["LL_IMPORT"] { open(URL(fileURLWithPath: file)) }
@@ -78,8 +91,49 @@ final class PhoneModel {
         if ProcessInfo.processInfo.environment["LL_SHEET"] != nil, let first = library.scripts.first { path = [first.id] }
         // And `SIMCTL_CHILD_LL_ADD=<file>` opens Add Script reading that file.
         if let file = ProcessInfo.processInfo.environment["LL_ADD"] { adding = AddRequest(url: URL(fileURLWithPath: file)) }
+        // And `SIMCTL_CHILD_LL_KOKORO_CHECK=1` reads a line of each character in the sample scene with
+        // Kokoro, cast as a new script would be, into Documents/kokoro-check.txt.
+        if ProcessInfo.processInfo.environment["LL_KOKORO_CHECK"] != nil { Task { await kokoroCheck() } }
         #endif
     }
+
+    /// Clips kept before they were stored compressed (up to a gigabyte for a couple of plays),
+    /// compressed in the background, once. They play as they are meanwhile.
+    private func compressOldClips(defaults: UserDefaults) {
+        #if canImport(KokoroVoice)
+        let done = "compressedClips"
+        guard !defaults.bool(forKey: done) else { return }
+        let directories = [library.audioDirectory, voices.spokenDirectory, voices.speedDirectory]
+        Task {
+            await Task.detached(priority: .utility) { ClipEncoding.compressAll(in: directories) }.value
+            defaults.set(true, forKey: done)
+        }
+        #endif
+    }
+
+    #if targetEnvironment(simulator)
+    private func kokoroCheck() async {
+        var report = ["model: \(KokoroModel.installed?.folderName ?? "none") hasKokoro: \(voices.hasKokoro)"]
+        let result = ScriptParser().parse(SampleScript.fountain)
+        var script = Script(title: "Check", author: "", characters: result.characters, blocks: result.blocks, sourceText: SampleScript.fountain)
+        cast(&script)
+        for role in script.characters.filter(\.isIndividual) {
+            guard let line = ScriptCasting.auditionLine(for: role.id, in: script) else { continue }
+            let parts = voices.parts(for: .character(role.id), text: line, direction: nil, in: script)
+            let start = Date()
+            do {
+                let url = try await voices.file(for: parts[0])
+                let file = try AVAudioFile(forReading: url)
+                report.append(String(format: "%@ → %@ (%@): %.1f s of audio in %.1f s", role.name, "\(parts[0].source)".prefix(60).description,
+                                     role.voice?.voiceID ?? "-", Double(file.length) / file.processingFormat.sampleRate, Date().timeIntervalSince(start)))
+            } catch {
+                report.append("\(role.name): failed: \(error.localizedDescription)")
+            }
+        }
+        let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kokoro-check.txt")
+        try? (report.joined(separator: "\n") + "\ndone\n").write(to: out, atomically: true, encoding: .utf8)
+    }
+    #endif
 
     private func scriptChanged(from old: UUID?) {
         if old != nil { engine.shutDown() }
@@ -126,7 +180,7 @@ final class PhoneModel {
                 }
                 if result.needsNewerPackage {
                     notice = Notice(title: "No voices in this package",
-                                    message: "“\(result.script.title)” was shared from an older version of Greenroom, so its audio can't be matched to the lines. This \(Screen.deviceName)'s own voices will read it for now.\n\nTo bring the Mac's voices, update Greenroom on your Mac and choose Share Script with Audio again.")
+                                    message: "“\(result.script.title)” was shared from an older version of Greenroom, so its audio can't be matched to the lines. This \(Screen.deviceName)'s voices will read it instead.")
                 }
             } catch {
                 notice = Notice(title: "Couldn't open “\(name)”", message: error.localizedDescription)
@@ -139,8 +193,9 @@ final class PhoneModel {
     /// A script read on this phone: added, opened, and asking who you're playing.
     func add(_ result: ParseResult, title: String, author: String, source: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let script = Script(title: trimmed.isEmpty ? "Untitled Script" : trimmed, author: author.trimmingCharacters(in: .whitespacesAndNewlines),
+        var script = Script(title: trimmed.isEmpty ? "Untitled Script" : trimmed, author: author.trimmingCharacters(in: .whitespacesAndNewlines),
                             characters: result.characters, blocks: result.blocks, sourceText: source)
+        cast(&script)
         library.add(script)
         askPartFor = script.id
         path = [script.id]
@@ -163,10 +218,86 @@ final class PhoneModel {
 
     func addSample() {
         let result = ScriptParser().parse(SampleScript.fountain)
-        let script = Script(title: result.title ?? "The Box", author: result.author ?? "",
+        var script = Script(title: result.title ?? "The Box", author: result.author ?? "",
                             characters: result.characters, blocks: result.blocks, sourceText: SampleScript.fountain)
+        cast(&script)
         library.add(script)
     }
+
+    // MARK: Voices
+
+    /// Gives every character without a Kokoro voice one that suits them (all of them, with `again`).
+    private func cast(_ script: inout Script, again: Bool = false) {
+        if !again {
+            for i in script.characters.indices where !KokoroVoices.isKokoro(script.characters[i].voice) { script.characters[i].voice = nil }
+        }
+        let result = KokoroVoices.cast(script, onlyUncast: !again)
+        for i in script.characters.indices {
+            if let voice = result.voices[script.characters[i].id] { script.characters[i].voice = voice }
+        }
+        if again || !KokoroVoices.isKokoro(script.narrator) { script.narrator = result.narrator }
+    }
+
+    /// Casts the whole script afresh.
+    func recast(_ scriptID: UUID) {
+        library.update(scriptID) { cast(&$0, again: true) }
+        // Lines shared from a Mac in the old voices would otherwise still play.
+        if library.hasAudio(scriptID) { library.removeAudio(for: scriptID) }
+        if openScriptID == scriptID { engine.replan() }
+    }
+
+    /// Gives a character (or, with no character, the narrator) a voice chosen in the cast sheet.
+    func setVoice(_ voice: VoiceSelection, for roleID: UUID?, in scriptID: UUID) {
+        library.update(scriptID) { script in
+            if let roleID {
+                if let i = script.characters.firstIndex(where: { $0.id == roleID }) { script.characters[i].voice = voice }
+            } else {
+                script.narrator = voice
+            }
+        }
+        // Their lines shared from a Mac in the old voice would otherwise still play.
+        library.removeAudio(for: roleID.map(Speaker.character) ?? .narrator, in: scriptID)
+        if openScriptID == scriptID { engine.replan() }
+    }
+
+    /// The voices to try for a character: the one they have, and the best few others.
+    func auditions(for roleID: UUID, in script: Script, count: Int = 4) -> [VoiceSelection] {
+        ScriptCasting.auditions(for: roleID, in: script, voices: KokoroVoices.offered, providerID: KokoroVoices.providerID,
+                                supportsPitch: true, count: count)
+    }
+
+    /// Plays a voice saying a line, for the cast sheet. Nil when nothing is being tried.
+    private(set) var auditioning: VoiceSelection?
+    @ObservationIgnored private var auditionTask: Task<Void, Never>?
+
+    func audition(_ voice: VoiceSelection, saying text: String) {
+        let stop = auditioning == voice
+        stopAudition()
+        guard !stop else { return }
+        engine.pause()
+        auditioning = voice
+        auditionTask = Task {
+            defer { if auditioning == voice { auditioning = nil } }
+            let part = Voices.Part(source: .kokoro(text: SpeechText.forVoice(text), voiceID: voice.voiceID, rate: voice.rate, pitch: voice.pitch))
+            do {
+                let url = try await voices.file(for: part)
+                try Task.checkCancellation()
+                try await auditionPlayer.play([url])
+            } catch is CancellationError {
+            } catch {
+                notice = Notice(title: "Couldn't play that voice", message: error.localizedDescription)
+            }
+        }
+    }
+
+    func stopAudition() {
+        auditionTask?.cancel()
+        auditionTask = nil
+        auditionPlayer.stop()
+        auditioning = nil
+    }
+
+    @ObservationIgnored private let auditionPlayer = ClipPlayer()
 
     // MARK: Casting yourself
 
