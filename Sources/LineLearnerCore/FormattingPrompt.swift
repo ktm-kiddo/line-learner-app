@@ -1,7 +1,7 @@
 import Foundation
 
 /// A prompt for any AI chat (ChatGPT, Claude, Gemini…) that rewrites a script in the layout
-/// Line Learner reads best. The example is parsed by the tests, so the prompt can't drift from
+/// Greenroom reads best. The example is parsed by the tests, so the prompt can't drift from
 /// what the parser actually understands.
 public enum FormattingPrompt {
     public static let example = """

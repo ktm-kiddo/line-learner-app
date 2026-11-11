@@ -17,7 +17,6 @@ nonisolated struct KokoroProvider: SpeechProvider {
     var fileExtension: String { "caf" }
     var isReady: Bool { LocalModelCatalog.isInstalled(LocalModelCatalog.kokoro) }
     var setupLabel: String { "Download Kokoro…" }
-    var isLocalModel: Bool { true }
     var supportsPitch: Bool { true }
 
     func voices() async throws -> [VoiceInfo] {
@@ -53,6 +52,16 @@ nonisolated struct KokoroProvider: SpeechProvider {
         ("bm_daniel", 24, "D"), ("bm_fable", 25, "C"), ("bm_george", 26, "C"), ("bm_lewis", 27, "D+"),
     ]
 
+    /// How each voice comes across to the ear, for casting (see `VoiceCasting`).
+    static let styles: [String: String] = [
+        "af_alloy": "neutral", "af_aoede": "breezy", "af_bella": "warm lively", "af_heart": "warm", "af_jessica": "bright youthful",
+        "af_kore": "firm", "af_nicole": "soft breathy", "af_nova": "energetic youthful", "af_river": "calm", "af_sarah": "gentle",
+        "af_sky": "light youthful", "am_adam": "deep", "am_echo": "calm resonant", "am_eric": "confident", "am_fenrir": "excitable",
+        "am_liam": "youthful", "am_michael": "warm", "am_onyx": "deep authoritative", "am_puck": "upbeat mischievous",
+        "am_santa": "santa jolly", "bf_alice": "bright", "bf_emma": "clear", "bf_isabella": "smooth", "bf_lily": "light youthful",
+        "bm_daniel": "clear", "bm_fable": "storyteller", "bm_george": "mature", "bm_lewis": "deep mature",
+    ]
+
     static let speakerIDs = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0.sid) })
 
     static let voices: [VoiceInfo] = catalog.map { entry in
@@ -70,7 +79,7 @@ enum KokoroError: LocalizedError {
     case notInstalled, unknownVoice(String), engine(String)
     var errorDescription: String? {
         switch self {
-        case .notInstalled: "Kokoro isn't downloaded yet. Download it in Settings → Local Voices."
+        case .notInstalled: "Kokoro isn't downloaded yet. Download it in Settings → Voices."
         case .unknownVoice(let id): "Kokoro has no voice called “\(id)”."
         case .engine(let message): message
         }
@@ -156,7 +165,7 @@ actor KokoroEngine {
         config.max_num_sentences = 1
         config.silence_scale = 0.2
         guard let created = withUnsafePointer(to: &config, { api.create($0) }) else {
-            throw KokoroError.engine("Kokoro's model couldn't be loaded. Try deleting and downloading it again in Settings → Local Voices.")
+            throw KokoroError.engine("Kokoro's model couldn't be loaded. Try deleting and downloading it again in Settings → Voices.")
         }
         tts = created
         return created

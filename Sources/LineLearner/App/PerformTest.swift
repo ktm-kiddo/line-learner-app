@@ -73,16 +73,14 @@ enum PerformTest {
             check(takes.values.flatMap { $0 }.allSatisfy { ClipPlayer.duration(of: $0) > 0.5 }, "\(takes.values.joined().count) takes synthesised")
 
             let settings = model.settings
-            let saved = (settings.playChime, settings.lineGap, settings.playbackRate, settings.strictMode, settings.teachAfterMistake,
-                         settings.sayAgainAfterReplay, settings.silenceTimeout, settings.autoHintDelay, settings.recognitionLocale)
+            let saved = (settings.playChime, settings.playbackRate, settings.pacing, settings.mistakeHelp, settings.promptWhenStuck,
+                         settings.recognitionLocale)
             settings.playChime = false
-            settings.lineGap = 0.05
+            settings.timingOverride = (lineGap: 0.05, pauseScale: Pacing.normal.pauseScale)
             settings.playbackRate = 1.5
-            settings.strictMode = false
-            settings.teachAfterMistake = true
-            settings.sayAgainAfterReplay = true
-            settings.silenceTimeout = 1.3
-            settings.autoHintDelay = 5
+            settings.pacing = .normal
+            settings.mistakeHelp = .tryAgain
+            settings.promptWhenStuck = true
             settings.recognitionLocale = "en-US"
             let engine = model.engine
             engine.player.muted = true
@@ -138,8 +136,9 @@ enum PerformTest {
             }
             check(engine.phase == .finished, String(format: "the scene ran to the end (%.0fs)", Date().timeIntervalSince(began)))
             engine.stop()
-            (settings.playChime, settings.lineGap, settings.playbackRate, settings.strictMode, settings.teachAfterMistake,
-             settings.sayAgainAfterReplay, settings.silenceTimeout, settings.autoHintDelay, settings.recognitionLocale) = saved
+            (settings.playChime, settings.playbackRate, settings.pacing, settings.mistakeHelp, settings.promptWhenStuck,
+             settings.recognitionLocale) = saved
+            settings.timingOverride = nil
             check(engine.listener.recognitionAvailable, "speech recognition was available")
 
             @MainActor func report(_ index: Int, _ label: String, _ ok: (LineMatcher.Result, Outcome) -> Bool) {

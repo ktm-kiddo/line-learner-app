@@ -10,6 +10,9 @@ nonisolated enum OpenRouterSpeechCatalog {
     /// High quality, inexpensive, and 30 distinct voices, so a whole cast can each get their own.
     static let defaultModel = "google/gemini-3.1-flash-tts-preview"
 
+    /// Roughly what's spoken by the other characters in a full-length play (about two hours).
+    static let charactersInAPlay = 100_000
+
     /// Earlier defaults that OpenRouter no longer offers; settings holding these are migrated.
     static let retiredModels: Set<String> = ["openai/gpt-4o-mini-tts-2025-12-15", "openai/gpt-4o-mini-tts"]
 
@@ -69,7 +72,7 @@ nonisolated enum OpenRouterSpeechCatalog {
     /// The voices for a model, English (or the user's language) first, with casting hints.
     static func voices(for modelID: String) async throws -> [VoiceInfo] {
         guard let model = try await models().first(where: { $0.id == modelID }) else {
-            throw LLMError.unavailable("OpenRouter doesn't list a speech model called “\(modelID)”. Choose one in Settings → Voices.")
+            throw VoiceError.unavailable("OpenRouter doesn't list a speech model called “\(modelID)”. Choose one in Settings → Voices.")
         }
         // Sesame's "conversational" voices improvise around the text ("I told you, right, you know…"),
         // which is no use for learning exact lines; its "read speech" voices say what's written.

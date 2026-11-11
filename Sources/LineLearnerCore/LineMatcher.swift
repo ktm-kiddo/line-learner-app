@@ -67,11 +67,13 @@ public struct LineMatcher: Sendable {
         /// Script words missed or said wrong.
         public var mistakes: Int { words.count - words.filter(\.isCorrect).count }
 
-        /// Good enough to move on at this accuracy. One wrong word never fails a line (short of
-        /// asking for 100%): on a three-word line it would be a third of the score, and it's as
-        /// likely to be the recogniser's mistake as the actor's.
+        /// Good enough to move on at this accuracy. The mistakes a line is allowed are a share of
+        /// its words, to the nearest word: at 70%, one in a three-word line (as likely the
+        /// recogniser's mistake as the actor's), three in a ten-word one, and none in a one-word
+        /// line, where the wrong word is the whole line wrong.
         public func passes(_ threshold: Double) -> Bool {
-            mistakes <= (threshold >= 1 ? 0 : 1) || accuracy >= threshold
+            let allowed = ((1 - threshold) * Double(words.count)).rounded()
+            return Double(mistakes) <= allowed || accuracy >= threshold
         }
 
         /// How far through the line the actor has got (0...1).

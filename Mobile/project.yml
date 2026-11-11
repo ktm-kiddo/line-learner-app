@@ -1,10 +1,11 @@
-# The iPhone app's Xcode project, generated from this file with XcodeGen
+# The iPhone app's Xcode project (and the Apple Watch app that comes with it), generated from this file with XcodeGen
 # (https://github.com/yonaskolb/XcodeGen): `xcodegen` in this folder. The generated
 # LineLearner.xcodeproj is checked in, so building only needs Xcode.
 name: LineLearner
 options:
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 packages:
   LineLearner:
@@ -20,9 +21,11 @@ targets:
     dependencies:
       - package: LineLearner
         product: LineLearnerMobile
+      # Installed on the paired Apple Watch along with the iPhone app.
+      - target: LineLearnerWatchApp
     settings:
       base:
-        PRODUCT_NAME: Line Learner
+        PRODUCT_NAME: Greenroom
         PRODUCT_MODULE_NAME: LineLearnerApp
         PRODUCT_BUNDLE_IDENTIFIER: org.linelearner.LineLearner
         MARKETING_VERSION: "0.1.0"
@@ -36,7 +39,7 @@ targets:
     info:
       path: LineLearner/Info.plist
       properties:
-        CFBundleDisplayName: Line Learner
+        CFBundleDisplayName: Greenroom
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.education
@@ -54,31 +57,69 @@ targets:
         # Listen keeps playing with the screen locked; the lock screen and headphones control it.
         UIBackgroundModes:
           - audio
-        NSMicrophoneUsageDescription: Line Learner listens while you say your lines so it knows when you've finished and how accurately you said them.
+        NSMicrophoneUsageDescription: Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.
         NSSpeechRecognitionUsageDescription: Your speech is transcribed on this iPhone to follow along with your lines and give you feedback.
         # Files opened from AirDrop, Files or Mail are copied in and imported (Documents/Inbox).
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Line Learner Script with Audio
+          - CFBundleTypeName: Greenroom Script with Audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Owner
             LSItemContentTypes: [org.linelearner.package]
-          - CFBundleTypeName: Line Learner Script
+          - CFBundleTypeName: Greenroom Script
             CFBundleTypeRole: Viewer
             LSHandlerRank: Owner
             LSItemContentTypes: [org.linelearner.script]
         # The same types the Mac app declares.
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: org.linelearner.package
-            UTTypeDescription: Line Learner Script with Audio
+            UTTypeDescription: Greenroom Script with Audio
             UTTypeConformsTo: [public.zip-archive, public.data]
             UTTypeTagSpecification:
               public.filename-extension: [linelearnerpack]
           - UTTypeIdentifier: org.linelearner.script
-            UTTypeDescription: Line Learner Script
+            UTTypeDescription: Greenroom Script
             UTTypeConformsTo: [public.json, public.data]
             UTTypeTagSpecification:
               public.filename-extension: [linelearner]
+  # The Apple Watch app: the phone's scripts, rehearsed on the watch alone (aloud through its
+  # speaker or your headphones, or as cue cards), and a remote for the phone's rehearsal.
+  LineLearnerWatchApp:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: LineLearner
+        product: LineLearnerWatch
+    settings:
+      base:
+        PRODUCT_NAME: Greenroom Watch
+        PRODUCT_MODULE_NAME: LineLearnerWatchApp
+        # Must start with the iPhone app's identifier.
+        PRODUCT_BUNDLE_IDENTIFIER: org.linelearner.LineLearner.watchkitapp
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 488D26XKYG
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Greenroom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        # Perform listens for when you've said your line.
+        NSMicrophoneUsageDescription: Greenroom listens for when you've finished saying your line, then carries on with the scene. Nothing you say leaves your watch.
+        # A rehearsal keeps going with your wrist down.
+        WKBackgroundModes: [audio]
+        WKCompanionAppBundleIdentifier: org.linelearner.LineLearner
   # UI tests, run in the Simulator: `xcodebuild test -scheme LineLearnerApp -destination 'platform=iOS Simulator,name=…'`.
   LineLearnerUITests:
     type: bundle.ui-testing
@@ -107,5 +148,7 @@ schemes:
         - LineLearnerUITests
     run:
       config: Debug
+      # The Supporter purchase, sold by Xcode instead of the App Store when run from Xcode.
+      storeKitConfiguration: Supporter.storekit
     archive:
       config: Release

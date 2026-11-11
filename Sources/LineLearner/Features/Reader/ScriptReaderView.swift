@@ -53,7 +53,7 @@ struct ScriptReaderView: View {
             }
             .onDisappear { model.currentLineIsAbove = nil }
             .onChange(of: engine.currentBlockID) { _, id in
-                guard let id, model.settings.autoScroll else { return }
+                guard let id else { return }
                 withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38)) }
             }
             .onAppear {
@@ -166,7 +166,7 @@ struct BlockRow: View {
             hintRange: isCurrent ? engine.hintRange : nil,
             isListening: isCurrent && engine.isListening,
             scale: model.settings.textScale,
-            showConfidence: model.settings.showConfidenceMarks
+            showConfidence: true
         )
 
         Group {

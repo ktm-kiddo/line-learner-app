@@ -10,8 +10,13 @@
 		47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 564DB33C08A00DA83EBDAD74 /* Assets.xcassets */; };
 		4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */; };
 		A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */ = {isa = PBXBuildFile; fileRef = A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */; };
+		B088FFF41D09BD7CFE99FEAB /* LineLearnerWatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B557B7BE8A9C8CAE9A685E53 /* LineLearnerMobile in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4BF2DB6869F2FE41DC1F5D /* LineLearnerMobile */; };
 		BAC208CC5AFD9D7CE117D058 /* LineLearnerCore in Frameworks */ = {isa = PBXBuildFile; productRef = CEDB7460E7AB3C8236B1A88D /* LineLearnerCore */; };
+		DED50941D6525C1A1B0D26D2 /* LineLearnerWatch in Frameworks */ = {isa = PBXBuildFile; productRef = BDC09003C348670A03C7887B /* LineLearnerWatch */; };
+		E4B35C10E033FA8AED464AD7 /* LineLearnerWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EC8F708CD42611FC46100E5 /* LineLearnerWatchApp.swift */; };
+		EDFE128B85D3D5F9F620B4A9 /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723CE2C1DB43391F721E0B43 /* ThemeTests.swift */; };
+		EEDF84400E5FDD03A079C854 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 089FFD4E429D9AB16F8920DC /* Assets.xcassets */; };
 		F269210FBA895DD15B201ED1 /* LineLearnerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD15EC59C7CC2EFABE48CC37 /* LineLearnerApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -23,13 +28,38 @@
 			remoteGlobalIDString = FE93499D290F26E362AD2E3E;
 			remoteInfo = LineLearnerApp;
 		};
+		E92CD4AB9CC13F3D9D429F26 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0215C740A8D82869F646481B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0875AAE79C866B9CD9DB7724;
+			remoteInfo = LineLearnerWatchApp;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		B729501DCC69E91C93D65327 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B088FFF41D09BD7CFE99FEAB /* LineLearnerWatchApp.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		089FFD4E429D9AB16F8920DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LineLearnerWatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLineTests.swift; sourceTree = "<group>"; };
 		564DB33C08A00DA83EBDAD74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynthesis.h; sourceTree = "<group>"; };
+		723CE2C1DB43391F721E0B43 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
 		8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LineLearnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9EC8F708CD42611FC46100E5 /* LineLearnerWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineLearnerWatchApp.swift; sourceTree = "<group>"; };
 		A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EventSynthesis.m; sourceTree = "<group>"; };
 		BE1AC500012B81E07A68008F /* line learner app */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "line learner app"; path = ..; sourceTree = SOURCE_ROOT; };
 		D4FD31335C1AAA28C63B5B33 /* LineLearnerUITests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LineLearnerUITests-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -54,9 +84,26 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F88FB67DD8FF078B6F4D7394 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DED50941D6525C1A1B0D26D2 /* LineLearnerWatch in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		376F88ED0D284BB10894962C /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				089FFD4E429D9AB16F8920DC /* Assets.xcassets */,
+				9EC8F708CD42611FC46100E5 /* LineLearnerWatchApp.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
 		56C39C0B731B1F43E5FBDC61 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
@@ -71,6 +118,7 @@
 				E445FB0367C5FBC48D3852EB /* LineLearner */,
 				56C39C0B731B1F43E5FBDC61 /* Packages */,
 				CE054371C85AF9D043983F89 /* UITests */,
+				376F88ED0D284BB10894962C /* Watch */,
 				9C642CA46C933D8C194B3DA9 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -80,6 +128,7 @@
 			children = (
 				D568123CC90E3DCBA8A12E63 /* LineLearnerApp.app */,
 				8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */,
+				168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,6 +140,7 @@
 				568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */,
 				A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */,
 				D4FD31335C1AAA28C63B5B33 /* LineLearnerUITests-Bridging-Header.h */,
+				723CE2C1DB43391F721E0B43 /* ThemeTests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -107,6 +157,26 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0875AAE79C866B9CD9DB7724 /* LineLearnerWatchApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 012968E51995CEFD72B09700 /* Build configuration list for PBXNativeTarget "LineLearnerWatchApp" */;
+			buildPhases = (
+				486BA40F677B7DA701D89674 /* Sources */,
+				0E0C9AEC3433584F405794A0 /* Resources */,
+				F88FB67DD8FF078B6F4D7394 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LineLearnerWatchApp;
+			packageProductDependencies = (
+				BDC09003C348670A03C7887B /* LineLearnerWatch */,
+			);
+			productName = LineLearnerWatchApp;
+			productReference = 168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */;
+			productType = "com.apple.product-type.application";
+		};
 		86120656C58F159996399546 /* LineLearnerUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 33443C653B57EA006C92A85D /* Build configuration list for PBXNativeTarget "LineLearnerUITests" */;
@@ -134,10 +204,12 @@
 				56B0B4A851F40367F7C01D31 /* Sources */,
 				9A5DA4840149A429888CD161 /* Resources */,
 				6677B6D553F0F7048F0BE5CB /* Frameworks */,
+				B729501DCC69E91C93D65327 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				16FA1EEFD6A65C5906531BAB /* PBXTargetDependency */,
 			);
 			name = LineLearnerApp;
 			packageProductDependencies = (
@@ -156,6 +228,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					0875AAE79C866B9CD9DB7724 = {
+						DevelopmentTeam = 488D26XKYG;
+						ProvisioningStyle = Automatic;
+					};
 					86120656C58F159996399546 = {
 						DevelopmentTeam = 488D26XKYG;
 						ProvisioningStyle = Automatic;
@@ -185,12 +261,21 @@
 			projectRoot = "";
 			targets = (
 				FE93499D290F26E362AD2E3E /* LineLearnerApp */,
+				0875AAE79C866B9CD9DB7724 /* LineLearnerWatchApp */,
 				86120656C58F159996399546 /* LineLearnerUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0E0C9AEC3433584F405794A0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EEDF84400E5FDD03A079C854 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9A5DA4840149A429888CD161 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -202,6 +287,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		486BA40F677B7DA701D89674 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E4B35C10E033FA8AED464AD7 /* LineLearnerWatchApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		56B0B4A851F40367F7C01D31 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -216,6 +309,7 @@
 			files = (
 				4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */,
 				A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */,
+				EDFE128B85D3D5F9F620B4A9 /* ThemeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -226,6 +320,11 @@
 			isa = PBXTargetDependency;
 			target = FE93499D290F26E362AD2E3E /* LineLearnerApp */;
 			targetProxy = 39269038D377DFD7E68D6BEA /* PBXContainerItemProxy */;
+		};
+		16FA1EEFD6A65C5906531BAB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0875AAE79C866B9CD9DB7724 /* LineLearnerWatchApp */;
+			targetProxy = E92CD4AB9CC13F3D9D429F26 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -246,7 +345,7 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner;
 				PRODUCT_MODULE_NAME = LineLearnerApp;
-				PRODUCT_NAME = "Line Learner";
+				PRODUCT_NAME = Greenroom;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -323,10 +422,30 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		87E142987F9CE2F32DF201F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				INFOPLIST_FILE = Watch/Info.plist;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner.watchkitapp;
+				PRODUCT_MODULE_NAME = LineLearnerWatchApp;
+				PRODUCT_NAME = "Greenroom Watch";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
 			};
 			name = Release;
 		};
@@ -367,12 +486,32 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner;
 				PRODUCT_MODULE_NAME = LineLearnerApp;
-				PRODUCT_NAME = "Line Learner";
+				PRODUCT_NAME = Greenroom;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		E323D6C04C42C9E5B7DBC84D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 488D26XKYG;
+				INFOPLIST_FILE = Watch/Info.plist;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.linelearner.LineLearner.watchkitapp;
+				PRODUCT_MODULE_NAME = LineLearnerWatchApp;
+				PRODUCT_NAME = "Greenroom Watch";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
 		};
 		F0F6500214A4048ABB5AE620 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -430,16 +569,25 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		012968E51995CEFD72B09700 /* Build configuration list for PBXNativeTarget "LineLearnerWatchApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E323D6C04C42C9E5B7DBC84D /* Debug */,
+				87E142987F9CE2F32DF201F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		33443C653B57EA006C92A85D /* Build configuration list for PBXNativeTarget "LineLearnerUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -480,6 +628,10 @@
 		0E4BF2DB6869F2FE41DC1F5D /* LineLearnerMobile */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LineLearnerMobile;
+		};
+		BDC09003C348670A03C7887B /* LineLearnerWatch */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LineLearnerWatch;
 		};
 		CEDB7460E7AB3C8236B1A88D /* LineLearnerCore */ = {
 			isa = XCSwiftPackageProductDependency;

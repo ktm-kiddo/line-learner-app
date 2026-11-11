@@ -42,13 +42,17 @@ struct HearingTests {
         #expect(r.mistakes == 1)
     }
 
-    @Test func oneWrongWordNeverFailsALine() {
+    @Test func allowedMistakesAreAShareOfTheLine() {
         let short = heard("close the floor", for: "Close the door")
-        #expect(short.passes(0.7) && short.passes(0.9))
-        #expect(!short.passes(1))
+        #expect(short.passes(0.7))
+        #expect(!short.passes(0.9) && !short.passes(1))
         #expect(!heard("open the floor", for: "Close the door").passes(0.7))
-        #expect(!heard("no", for: "Yes").passes(1))
-        #expect(heard("no", for: "Yes").passes(0.7))
+        // A one-word line said wrong is the whole line wrong.
+        #expect(!heard("no", for: "Yes").passes(0.7))
+        #expect(heard("yes", for: "Yes").passes(1))
+        // A long line has room for more than one.
+        let long = heard("just a minute sweetie let me finish this letter", for: "Just a second, sweetie. Let me finish this email.")
+        #expect(long.mistakes == 2 && long.passes(0.7) && !long.passes(0.9))
     }
 
     @Test func wordsSaidPastTheEndBelongToTheNextLine() {
@@ -130,6 +134,20 @@ struct EndingTests {
         return m
     }
 
+    @Test func aOneWordLineGetsAsLongAsAnyOther() {
+        let word = LineMatcher(line: "Mom?")
+        var m = LineEnding.Moment(result: word.match(""))
+        // A sound, but no word yet: not "nearly done".
+        m.heardSpeech = true
+        m.elapsed = 3
+        m.silence = 2
+        m.idle = 3
+        #expect(ending.decide(m) == .listen)
+        // Said (even wrong), then quiet: over.
+        m.result = word.match("mum")
+        #expect(ending.decide(m) != .listen)
+    }
+
     @Test func aThinkingPauseDoesNotEndTheLine() {
         #expect(ending.decide(moment("just a second sweetie", silence: 1.5)) == .listen)
         #expect(ending.decide(moment("just a second sweetie", silence: 4)) == .listen)
@@ -179,5 +197,77 @@ struct EndingTests {
         #expect(ending.decide(m) == .listen)
         m.heardSpeech = true
         #expect(ending.decide(m) == .stopped)
+    }
+}
+
+/// Apple Watch has no speech recognition: Perform goes by the sound of a voice alone.
+@Suite("Without recognition")
+struct VoiceOnlyTests {
+    @Test func aVoiceStandsOutFromTheRoom() {
+        var voice = VoiceActivity(at: 0, ignoringFirst: 0.5)
+        // The chime, still ringing, doesn't count.
+        let chime = voice.hear(level: -10, at: 0.1, lasting: 0.1)
+        #expect(!chime)
+        // A steady room: the floor settles on it, and it never counts.
+        for step in 0..<50 { voice.hear(level: -45, at: 1 + Double(step) * 0.1, lasting: 0.1) }
+        #expect(!voice.heardSpeech)
+        let spoken = voice.hear(level: -20, at: 6, lasting: 0.1)
+        #expect(spoken)
+        #expect(voice.heardSpeech && voice.voiced > 0)
+        #expect(abs(voice.silence(at: 7.1) - 1) < 0.01)
+        voice.startNextLine(at: 8)
+        #expect(!voice.heardSpeech && voice.voiced == 0)
+        #expect(VoiceActivity.meter(-100) == 0 && VoiceActivity.meter(0) == 1)
+    }
+
+    @Test func aPauseEndsTheLineOnceItsBeenSaid() {
+        let ending = LineEnding(silenceTimeout: 1.3, promptDelay: 5)
+        var m = LineEnding.Moment(result: LineMatcher(line: "Just a second, sweetie. Let me finish this email.").match(""))
+        m.recognising = false
+        m.elapsed = 30
+        m.silence = 10
+        // Nothing said yet: wait for them.
+        #expect(ending.decide(m) == .listen)
+        m.heardSpeech = true
+        m.expected = LineEnding.voicedSeconds(forWords: 9)
+        // A breath a word in…
+        m.voiced = 0.3
+        m.silence = 2
+        #expect(ending.decide(m) == .listen)
+        // …though a long enough silence still ends it.
+        m.silence = 5
+        #expect(ending.decide(m) == .stopped)
+        // Said about all of it: the usual pause is enough.
+        m.voiced = 2
+        m.silence = 1
+        #expect(ending.decide(m) == .listen)
+        m.silence = 1.5
+        #expect(ending.decide(m) == .stopped)
+    }
+}
+
+@Suite("Rehearsal presets")
+struct RehearsalPresetTests {
+    @Test func pacingSetsEveryTiming() {
+        // Each step along is quicker in every way.
+        for (slower, faster) in zip(Pacing.allCases, Pacing.allCases.dropFirst()) {
+            #expect(slower.lineGap > faster.lineGap)
+            #expect(slower.pauseScale > faster.pauseScale)
+            #expect(slower.silenceTimeout > faster.silenceTimeout)
+        }
+        #expect(Pacing.allCases.map(\.title) == ["Relaxed", "Normal", "Snappy"])
+    }
+
+    @Test func aGapSetByHandBecomesItsNearestPreset() {
+        #expect(Pacing.nearest(lineGap: 0) == .snappy)
+        #expect(Pacing.nearest(lineGap: 0.25) == .normal)
+        #expect(Pacing.nearest(lineGap: 0.3) == .normal)
+        #expect(Pacing.nearest(lineGap: 1.5) == .relaxed)
+    }
+
+    @Test func twoOldSwitchesBecomeOneChoice() {
+        #expect(MistakeHelp(replays: true, saysAgain: true) == .tryAgain)
+        #expect(MistakeHelp(replays: true, saysAgain: false) == .hearIt)
+        #expect(MistakeHelp(replays: false, saysAgain: true) == .carryOn)
     }
 }

@@ -1,35 +1,20 @@
 import Foundation
 import LineLearnerCore
 
-/// A service that speaks the OpenAI `/audio/speech` protocol: OpenRouter, or OpenAI itself.
-nonisolated struct OpenAICompatibleSpeechProvider: SpeechProvider {
-    static let openRouterID = Flavor.openRouter.rawValue
-    static let openAIID = Flavor.openAI.rawValue
+/// Cloud voices through OpenRouter, which speaks the OpenAI `/audio/speech` protocol and carries
+/// many makers' voices (ElevenLabs, Google, Deepgram…) on the one account.
+nonisolated struct OpenRouterProvider: SpeechProvider {
+    static let providerID = "openrouter"
+    static let baseURL = URL(string: "https://openrouter.ai/api/v1")!
 
-    enum Flavor: String, Sendable {
-        case openRouter = "openrouter", openAI = "openai"
-
-        var baseURL: URL {
-            switch self {
-            case .openRouter: URL(string: "https://openrouter.ai/api/v1")!
-            case .openAI: URL(string: "https://api.openai.com/v1")!
-            }
-        }
-    }
-
-    var flavor: Flavor
     var apiKey: String?
     var model: String
     /// Send acting directions as `instructions` (supported by gpt-4o-mini-tts family).
     var sendInstructions: Bool
 
-    var id: String { flavor.rawValue }
-    var displayName: String {
-        switch flavor {
-        case .openRouter: "OpenRouter"
-        case .openAI: "OpenAI"
-        }
-    }
+    var id: String { Self.providerID }
+    var displayName: String { "OpenRouter" }
+    var setupLabel: String { "Sign In to OpenRouter…" }
     var fileExtension: String { "mp3" }
     var isReady: Bool { !(apiKey ?? "").isEmpty }
 
@@ -51,24 +36,14 @@ nonisolated struct OpenAICompatibleSpeechProvider: SpeechProvider {
         return Self.responseFormat(for: modelID) == "pcm" || Self.speaksOneSentence(modelID) ? "wav" : "mp3"
     }
 
-    /// Voices of the OpenAI TTS family, with casting hints.
-    static let openAIVoices: [VoiceInfo] = [
-        ("alloy", Gender.unknown, "Balanced, neutral"), ("ash", .male, "Warm, clear"), ("ballad", .male, "Soft, lyrical"),
-        ("coral", .female, "Bright, friendly"), ("echo", .male, "Calm, resonant"), ("fable", .male, "Storyteller, British"),
-        ("nova", .female, "Energetic, youthful"), ("onyx", .male, "Deep, authoritative"), ("sage", .female, "Gentle, thoughtful"),
-        ("shimmer", .female, "Light, expressive"), ("verse", .male, "Dynamic, versatile"), ("marin", .female, "Natural, conversational"),
-        ("cedar", .male, "Natural, grounded"),
-    ].map { VoiceInfo(id: $0.0, name: $0.0.capitalized, gender: $0.1, quality: 2, detail: $0.2) }
-
     func voices() async throws -> [VoiceInfo] {
-        if flavor == .openRouter { return try await OpenRouterSpeechCatalog.voices(for: model) }
-        return Self.openAIVoices
+        try await OpenRouterSpeechCatalog.voices(for: model)
     }
 
     func synthesize(_ request: SpeechRequest, to url: URL) async throws {
-        if (apiKey ?? "").isEmpty { throw LLMError.missingKey(displayName) }
-        if flavor == .openRouter, let old = request.voice.model, OpenRouterSpeechCatalog.retiredModels.contains(old) {
-            throw LLMError.unavailable("This voice used a model OpenRouter no longer offers. Press Cast in the Cast panel to recast with \(model).")
+        if (apiKey ?? "").isEmpty { throw VoiceError.signedOut(displayName) }
+        if let old = request.voice.model, OpenRouterSpeechCatalog.retiredModels.contains(old) {
+            throw VoiceError.unavailable("This voice used a model OpenRouter no longer offers. Press Cast in the Cast panel to recast with \(model).")
         }
         let modelID = request.voice.model ?? model
         let sentences = SpeechText.sentences(request.text)
@@ -95,12 +70,12 @@ nonisolated struct OpenAICompatibleSpeechProvider: SpeechProvider {
 
     /// One `/audio/speech` call, returning playable audio bytes and their kind.
     private func fetch(_ request: SpeechRequest, text: String) async throws -> (Data, AudioData.Kind) {
-        var http = URLRequest(url: flavor.baseURL.appendingPathComponent("audio/speech"))
+        var http = URLRequest(url: Self.baseURL.appendingPathComponent("audio/speech"))
         http.httpMethod = "POST"
         http.timeoutInterval = 90
         http.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let apiKey, !apiKey.isEmpty { http.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
-        if flavor == .openRouter { HTTP.addOpenRouterAttribution(to: &http) }
+        HTTP.addOpenRouterAttribution(to: &http)
         let modelID = request.voice.model ?? model
         let format = Self.responseFormat(for: modelID)
         var body: [String: Any] = [
@@ -115,7 +90,7 @@ nonisolated struct OpenAICompatibleSpeechProvider: SpeechProvider {
 
         let (data, response) = try await URLSession.shared.data(for: http)
         try HTTP.check(response, data)
-        guard data.count > 256 else { throw LLMError.unavailable("The voice server returned no audio.") }
+        guard data.count > 256 else { throw VoiceError.unavailable("The voice server returned no audio.") }
         let contentType = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
         let audio = try AudioData.normalise(data, contentType: contentType, requested: format, model: modelID)
         return (audio, AudioData.sniff(audio))
@@ -131,67 +106,20 @@ nonisolated struct OpenAICompatibleSpeechProvider: SpeechProvider {
     }
 }
 
-/// ElevenLabs — the most expressive voices, with age/gender labels that make auto-casting excellent.
-nonisolated struct ElevenLabsProvider: SpeechProvider {
-    static let providerID = "elevenlabs"
-    var apiKey: String?
-    var model: String
+/// A service earlier versions reached with the person's own API key (ElevenLabs, OpenAI). Lines
+/// already rendered with it still play; anything new needs the character recast.
+nonisolated struct RetiredProvider: SpeechProvider {
+    static let names = ["elevenlabs": "ElevenLabs", "openai": "OpenAI"]
 
-    var id: String { Self.providerID }
-    var displayName: String { "ElevenLabs" }
+    var id: String
+    var displayName: String { Self.names[id] ?? id }
     var fileExtension: String { "mp3" }
-    var isReady: Bool { !(apiKey ?? "").isEmpty }
+    var isReady: Bool { false }
 
-    func voices() async throws -> [VoiceInfo] {
-        guard let apiKey, !apiKey.isEmpty else { throw LLMError.missingKey(displayName) }
-        var request = URLRequest(url: URL(string: "https://api.elevenlabs.io/v1/voices")!)
-        request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try HTTP.check(response, data)
-
-        struct List: Decodable {
-            struct Voice: Decodable { var voice_id: String; var name: String; var labels: [String: String]? }
-            var voices: [Voice]
-        }
-        return try JSONDecoder().decode(List.self, from: data).voices.map { v in
-            let labels = v.labels ?? [:]
-            let age: AgeGroup = switch labels["age"]?.lowercased() ?? "" {
-            case let a where a.contains("young") || a.contains("child"): .teen
-            case let a where a.contains("old"): .elder
-            case let a where a.contains("middle"): .adult
-            default: .unknown
-            }
-            return VoiceInfo(
-                id: v.voice_id,
-                name: v.name,
-                gender: labels["gender"] == "female" ? .female : labels["gender"] == "male" ? .male : .unknown,
-                age: age,
-                quality: 2,
-                detail: [labels["accent"], labels["description"] ?? labels["descriptive"], labels["age"]].compactMap { $0 }.joined(separator: " · ")
-            )
-        }
-    }
+    func voices() async throws -> [VoiceInfo] { [] }
 
     func synthesize(_ request: SpeechRequest, to url: URL) async throws {
-        guard let apiKey, !apiKey.isEmpty else { throw LLMError.missingKey(displayName) }
-        var components = URLComponents(string: "https://api.elevenlabs.io/v1/text-to-speech/\(request.voice.voiceID)")!
-        components.queryItems = [URLQueryItem(name: "output_format", value: "mp3_44100_128")]
-        var http = URLRequest(url: components.url!)
-        http.httpMethod = "POST"
-        http.timeoutInterval = 90
-        http.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
-        http.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let modelID = request.voice.model ?? model
-        let body: [String: Any] = [
-            "text": request.text,
-            "model_id": modelID,
-            // v3 only takes stability 0 (Creative), 0.5 (Natural) or 1 (Robust).
-            "voice_settings": ["stability": modelID.hasPrefix("eleven_v3") ? 0.5 : 0.45, "similarity_boost": 0.75],
-        ]
-        http.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: http)
-        try HTTP.check(response, data)
-        try data.write(to: url, options: .atomic)
+        throw VoiceError.unavailable("This voice came straight from \(displayName), which Greenroom no longer connects to. Press Cast in the Cast panel to give the character a new voice.")
     }
 }
 
@@ -236,7 +164,7 @@ nonisolated enum AudioData {
         case "mp3" where kind == .mp3:
             return data
         default:
-            throw LLMError.unavailable("\(model) sent audio in a format Line Learner can't play (\(contentType.isEmpty ? kind.rawValue : contentType)). Choose another model in Settings → Voices.")
+            throw VoiceError.unavailable("\(model) sent audio in a format Greenroom can't play (\(contentType.isEmpty ? kind.rawValue : contentType)). Choose another model in Settings → Voices.")
         }
     }
 

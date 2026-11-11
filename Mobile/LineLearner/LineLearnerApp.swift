@@ -5,6 +5,10 @@ import LineLearnerMobile
 /// also builds (and is tested) on the Mac; this is just the shell iOS launches.
 @main
 struct LineLearnerApp: App {
+    init() {
+        LineLearnerRootView.prepare()
+    }
+
     var body: some Scene {
         WindowGroup {
             LineLearnerRootView()

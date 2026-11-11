@@ -81,11 +81,10 @@ enum AutoTest {
         guard let script = model.selectedScript, script.scenes.count > 1 else { print("autotest: no scenes"); return }
         let engine = model.engine
         engine.player.muted = true
-        let saved = (model.settings.lineGap, model.settings.playbackRate, model.settings.pauseScale)
-        model.settings.lineGap = 0.05
+        let saved = model.settings.playbackRate
+        model.settings.timingOverride = (lineGap: 0.05, pauseScale: 0)
         model.settings.playbackRate = 2
-        model.settings.pauseScale = 0
-        defer { (model.settings.lineGap, model.settings.playbackRate, model.settings.pauseScale) = saved }
+        defer { (model.settings.timingOverride, model.settings.playbackRate) = (nil, saved) }
         let scene = script.scenes[0] // the first scene, so leaking into the next one would show
         func inScene() -> Bool { engine.currentBlockID.flatMap { script.index(ofBlock: $0) }.map(scene.range.contains) ?? false }
         engine.mode = .listen

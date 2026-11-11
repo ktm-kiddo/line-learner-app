@@ -1,17 +1,16 @@
-# Line Learner
+# Greenroom
 
-A free, open-source Mac app for learning lines for school plays. Import a script and Line Learner
+A free, open-source Mac app for learning lines for plays. Import a script and Greenroom
 splits it into scenes, stage directions and each character's lines, then gives every character a voice.
 
 - **Listen** — the whole scene is read aloud, each character in their own voice.
-- **Perform** — pick your character. The cast reads their lines, then *waits for you*. Line Learner
+- **Perform** — pick your character. The cast reads their lines, then *waits for you*. Greenroom
   listens, follows along word by word, and moves on when you finish.
 
-Everything runs on your Mac by default: Apple voices, on-device speech recognition, and optional
-on-device Apple Intelligence. In Settings → Local Voices, download **Breeze TTS 2** (the top-rated open
+Everything runs on your Mac by default: Apple voices and on-device speech recognition. In Settings → Voices, download **Breeze TTS 2** (the top-rated open
 voice model; each character's voice is designed from their casting note) or **Kokoro** (28 fast, natural
-voices), both running entirely on your Mac, or bring your own API keys (OpenRouter, OpenAI, ElevenLabs)
-for cloud voices and smarter parsing.
+voices), both running entirely on your Mac, or sign in to OpenRouter (in the browser; no keys to paste) for
+cloud voices from ElevenLabs, Google and others.
 
 ## Features
 
@@ -22,11 +21,10 @@ for cloud voices and smarter parsing.
 | **Acts & scenes** | Plays in acts show each act with its scenes inside it (`ACT ONE` → `SCENE 1`, or `ACT I, SCENE 2`), plus any prologue or epilogue. Jump to, rehearse or export a whole act or a single scene. |
 | **Find, add and fix lines** | ⌘F finds a line by its words (or a character's name) and jumps there. Right-click any line to edit it, change its speaker or type, add a line above or below it, or record it. |
 | **Record your own voice** | Record any line (or step through a character's lines: *Record Lines…*, ⌘⇧R) to play instead of the AI voice. Takes behave like any other audio — speed, trimming, levelling, exports, Prepare Audio and shared packages — and are kept apart from the cache, so clearing audio never deletes them. |
-| **Tidy a script with any AI** | *Add a Script → Copy AI Prompt* copies a prompt for ChatGPT, Claude or Gemini that lays any script out in the format Line Learner reads best (tested: it parses with nothing left to review). |
-| **AI, carefully** | "Improve with AI" (Apple Intelligence or any OpenRouter model) *labels line numbers* — it never rewrites your script, so no words can be paraphrased or lost. |
-| **Voices** | Free, offline Apple neural voices (the older standard voices are only listed on Macs without enough neural ones, or when switched on in Settings), including **Siri's own voices** (all the American, British, Australian, Irish and South African Siri voices this Mac has downloaded — reached through Siri's private speech service, since macOS exposes only one to apps; if a macOS update closes that door the app falls back gracefully), **Breeze TTS 2** (≈4.7 GB, Apple silicon with 16 GB of memory; designs each character's voice from their casting note and age, then keeps it line to line; acts out directions like *(laughing)*; slower than real time, so render ahead with Prepare Audio; non-commercial licence, accepted before download), **Kokoro**, a natural AI voice model downloaded once in Settings → Local Voices (≈360 MB; 28 American and British voices, rendered offline at about 4× real time, with a voice sampler), or cloud voices via OpenRouter, OpenAI or ElevenLabs. Auto-casting gives each character a distinct voice matched to gender and age (inferred from "KID (8)", cast lists, and pronouns in stage directions). Ensemble lines play several voices together. Parentheticals are sent as acting directions to voices that support them. |
-| **Perform mode** | Your line is masked (full / first letters / blurred / hidden) and each word reveals itself as you say it. Pause to think and it waits, then prompts you; say **"Line!"** for a prompt sooner. A word the recogniser might have misheard is given the benefit of the doubt, and one wrong word never fails a line. Strict mode, cue drills, and "teach me" replays when you stumble. |
-| **Prepare & share** | *Script Audio* (toolbar) shows what's saved on this Mac per character, renders the rest in one go (cost shown first; saved lines are free), so rehearsals start instantly and work offline, and deletes a script's audio. Settings → Saved Audio lists audio per script and clears out unused clips; any line can be re-recorded from its menu. Voices from different providers are evened out to one loudness. The silence voices pad around each line is trimmed, and *Pacing* (Relaxed / Normal / Snappy, in the speed menu) sets the gap between lines and the length of scripted pauses. *Share Script with Audio* writes one `.linelearnerpack` file with the script and all its audio; opening it on another Mac imports both, so nothing is rendered or paid for again. |
+| **Tidy a script with any AI** | *Add a Script → Copy AI Prompt* copies a prompt for ChatGPT, Claude or Gemini that lays any script out in the format Greenroom reads best (tested: it parses with nothing left to review). |
+| **Voices** | Free, offline Apple neural voices (the older standard voices are only used on Macs without enough neural ones), including **Siri's own voices** (all the American, British, Australian, Irish and South African Siri voices this Mac has downloaded — reached through Siri's private speech service, since macOS exposes only one to apps; if a macOS update closes that door the app falls back gracefully), **Breeze TTS 2** (≈4.7 GB, Apple silicon with 16 GB of memory; designs each character's voice from their casting note and age, then keeps it line to line; acts out directions like *(laughing)*; slower than real time, so render ahead with Prepare Audio; non-commercial licence, accepted before download), **Kokoro**, a natural AI voice model downloaded once in Settings → Local Voices (≈360 MB; 28 American and British voices, rendered offline at about 4× real time, with a voice sampler), or cloud voices (ElevenLabs, Google and others) through one OpenRouter sign-in: you pay OpenRouter for what you use, and a few voices are free. Auto-casting gives each character a distinct voice matched to gender and age (inferred from "KID (8)", cast lists, and pronouns in stage directions). Ensemble lines play several voices together. Parentheticals are sent as acting directions to voices that support them. |
+| **Perform mode** | Your line is masked (full / first letters / blurred / hidden) and each word reveals itself as you say it. Pause to think and it waits, then prompts you; say **"Line!"** for a prompt sooner. A word the recogniser might have misheard is given the benefit of the doubt, and one wrong word never fails a line. Cue drills, and a choice of what happens when you stumble: carry on, hear the line, or hear it and try again. |
+| **Prepare & share** | *Script Audio* (toolbar) shows what's saved on this Mac per character, renders the rest in one go (cost shown first; saved lines are free), so rehearsals start instantly and work offline, and deletes a script's audio. Settings → Storage lists audio per script and clears out unused clips; any line can be re-recorded from its menu. Voices from different providers are evened out to one loudness. The silence voices pad around each line is trimmed, and *Pacing* (Relaxed / Normal / Snappy, in the speed menu) sets the gap between lines and the length of scripted pauses. *Share Script with Audio* writes one `.linelearnerpack` file with the script and all its audio; opening it on another Mac imports both, so nothing is rendered or paid for again. |
 | **Export** | A full read-through, a *rehearsal track* (your lines become timed silences), or a *cue track*, as high-quality `.m4a` or lossless `.wav`, with every voice (ensemble lines mix all of theirs). Set the speed, the pause between lines, scripted pauses, how long the gaps for your lines are, how much of each cue plays, a chime before your lines, stereo placement (each character at their own spot left to right), levelling and trimming; the sheet shows the length and cost first and remembers your choices. Export the whole script, an act or a scene, as one file or a folder with one numbered track per scene. Scripts export as Fountain, as "sides" with your lines marked, or as `.linelearner` files to share with your cast. |
 
 ### Keyboard
@@ -48,9 +46,9 @@ for cloud voices and smarter parsing.
 Requires macOS 26 or later and Swift 6.2 or later. Full Xcode is **not** required.
 
 ```sh
-./scripts/bundle.sh          # → build/Line Learner.app (signed ad hoc, with mic permissions)
-open "build/Line Learner.app"
-./scripts/dmg.sh             # → build/Line-Learner-<version>.dmg, drag-to-Applications
+./scripts/bundle.sh          # → build/Greenroom.app (signed ad hoc, with mic permissions)
+open "build/Greenroom.app"
+./scripts/dmg.sh             # → build/Greenroom-<version>.dmg, drag-to-Applications
 
 ./scripts/test.sh            # unit tests (parser, matcher, planner, AI assembly)
 ./scripts/build.sh           # debug build only
@@ -96,7 +94,7 @@ LL_LIBRARY=/tmp/lib-copy "$BIN" --packagetest /tmp/test.linelearnerpack  # share
 
 The iPhone app plays scripts made on the Mac: import, cast, render and fix scripts on the Mac, then
 **Share Script with Audio** and AirDrop the `.linelearnerpack` to your phone (or open it from Files
-or Mail). It opens in Line Learner with every voice the Mac cast. Listen and Perform work as on the
+or Mail). It opens in Greenroom with every voice the Mac cast. Listen and Perform work as on the
 Mac, plus cue drills, memory levels, peeking (tap your current line), speed and pacing, scene
 navigation, lock-screen and headphone controls, and playback with the screen locked. Share a script
 again after editing it on the Mac and the phone updates its copy, keeping who you're playing. It
@@ -109,6 +107,15 @@ Building it needs Xcode (with an iOS SDK) and an Apple Developer account:
 2. Select the **LineLearnerApp** target → Signing & Capabilities → choose your team. If Xcode says
    the bundle identifier `org.linelearner.LineLearner` isn't available, change it to one of your own.
 3. Pick your iPhone as the destination and press Run. iOS 26 or later.
+
+**Greenroom Supporter.** A one-time $4.99 in-app purchase (a non-consumable,
+`org.linelearner.LineLearner.supporter`) unlocks the Apple Watch app and three themes, Ghost Light,
+Prompt Book and Curtain Up (Settings → Greenroom Supporter, or Settings → Theme). Everything else is
+free. Until it's bought, the watch shows what it unlocks and can buy it itself, and the phone sends
+it no scripts. Run from Xcode, the purchase is sold by
+`Mobile/Supporter.storekit` instead of the App Store, so it can be bought, refunded and restored
+under Debug → StoreKit → Manage Transactions. In the Simulator, `SIMCTL_CHILD_LL_SUPPORTER=1` (or 0)
+skips the store entirely.
 
 Packages shared before the iPhone app existed have no clip index (`clips.json`), so the phone can't
 tell which audio belongs to which line; share them again from an updated Mac app.
@@ -128,6 +135,44 @@ xcodebuild test -project Mobile/LineLearner.xcodeproj -scheme LineLearnerApp -de
 swift scripts/assets/make-ios-icon.swift Mobile/LineLearner/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 ```
 
+## Apple Watch
+
+The watch app comes with the iPhone app (it installs on a paired watch with it) and rehearses on
+its own, with the phone left at home:
+
+- **Your scripts, synced.** Every script on the phone appears on the watch, and stays up to date
+  as you add, edit or delete them, and as you choose who you're playing on either one.
+- **Perform and Listen on the watch.** The cast's lines play through the watch's speaker (or your
+  Bluetooth headphones, if connected), and on your line the watch's microphone listens for when
+  you've finished saying it, then carries on. watchOS has no speech recognition, so the watch goes
+  by the sound of your voice: it can tell when you've stopped, not whether the words were right.
+  Tap ✓ to move on yourself, 💡 for the next words, or ⏭ to skip. Your lines show as the memory
+  level you chose (full, first letters, blurred, hidden).
+- **Download Voices.** On a script, **Download Voices** brings the cast's voices from the phone
+  (the Mac's clips, or the phone's own voices), sped up as cast, levelled, trimmed, and compressed
+  for speech, about a quarter of a megabyte a minute. It arrives in bundles you can rehearse
+  during, carries on in the background, and resumes where it stopped. Until a line's voice
+  arrives, the watch reads it in one of its own voices, so a script works the moment it syncs.
+- **Run Lines.** Cue cards in silence: the cue, then try your line and reveal it.
+- **A remote for the phone.** When the phone's in reach, a rehearsal on it can be started and
+  controlled from the watch instead.
+
+It's built with the iPhone app: run **LineLearnerApp** to a phone with a paired watch (watchOS 26
+or later), or pick the **LineLearnerWatchApp** scheme to run it on the watch directly. Its logic
+is the `LineLearnerWatch` package target, which uses the phone's engine (`LineLearnerMobile`
+builds for watchOS without its UI), so it's tested with the rest (`./scripts/test.sh`).
+
+The Simulator can't send files between phone and watch, so there both apps fall back to live
+messages. To check the watch off-screen:
+
+```sh
+# Muted, without the microphone (✓ ends your lines), straight to a screen of the first script
+# (script, scenes, part, run, listen, perform, voices, remote):
+SIMCTL_CHILD_LL_MUTED=1 SIMCTL_CHILD_LL_NO_MIC=1 SIMCTL_CHILD_LL_OPEN=perform \
+  xcrun simctl launch <watch> org.linelearner.LineLearner.watchkitapp
+LL_SNAPSHOT=out/ ./scripts/test.sh --filter WatchSnapshot  # renders cue cards and the player
+```
+
 ## Architecture
 
 ```
@@ -136,19 +181,20 @@ Sources/
     Model.swift             Script · Block · Segment · Role · VoiceSelection
     ScriptParser.swift      Rule-based layout analysis with per-block confidence
     CharacterProfiler.swift Gender / age / casting-note inference
-    AIAnalysis.swift        LLM contract: label numbered lines → rebuild from source
+    SignInCode.swift        Browser sign-in (PKCE): verifier, challenge, reading the callback
     LineMatcher.swift       Word alignment for Perform mode, masking, prompts
     LineTracker.swift       Following a line across recognisers; deciding when it's over
     RehearsalPlan.swift     Script + options → steps (speak / perform / gap)
     FountainWriter.swift    Export
     ClipIndex.swift         Which audio file plays for each line (shared packages → the phone)
+    WatchSync.swift         What the phone and watch say to each other · WatchAudio.swift: voices for the watch
+    VoiceActivity.swift     A voice against the room's noise floor · CueCards.swift: Run Lines decks
   LineLearner/              The macOS app (SwiftUI, main-actor by default)
     App/                    Entry point, AppModel (object graph), sample, diagnostics (self-test, snapshots, autotest)
-    Models/                 ScriptStore (JSON library), AppSettings, APIKeys
+    Models/                 ScriptStore (JSON library), AppSettings
     Services/
       Import/               PDF/OCR, Word/RTF, Final Draft, images
-      AI/                   OpenRouter & on-device clients, chunked analysis
-      Voice/                SpeechProvider interface, Apple/OpenAI-compatible/ElevenLabs, casting, cache
+      Voice/                SpeechProvider interface, Apple/Breeze/Kokoro/OpenRouter (and its sign-in), casting, cache
       Audio/                Clip playback, effects (speed, pitch, levelling, trimming), export mixer
       Speech/               Microphone, recognition, voice-activity detection
     Features/               Reader · Rehearsal (engine + bar) · Cast · Import · Export · Settings · Library
@@ -156,9 +202,12 @@ Sources/
     Library/                Packages in (a small zip reader: iOS has no ditto), scripts, audio
     Audio/ Speech/ Voice/   The Mac's player, listener and effects with an iOS audio session; the
                             Mac's clips, or the phone's own voices for lines without audio
-    Rehearsal/              The Mac's engine, lock-screen controls
+    Rehearsal/              The Mac's engine, lock-screen controls; LocalRehearsal (the engine for the watch)
     UI/                     Library · script page · rehearsal bar · scenes, part and settings sheets
-Mobile/                     The iPhone app's Xcode shell (generated from project.yml)
+    Watch/                  The phone's side of the watch: syncing scripts, making its audio, the remote
+  LineLearnerWatch/         The watch app: its copy of the scripts and voices, the link to the phone
+    UI/                     Library · script · scenes · part · cue cards · player and remote
+Mobile/                     The iPhone and watch apps' Xcode shell (generated from project.yml)
 ```
 
 ### Key decisions
@@ -171,10 +220,9 @@ Mobile/                     The iPhone app's Xcode shell (generated from project
    Playback, prefetching, caching and export share one path, so exporting audio you've already
    listened to costs nothing, and editing one line re-renders only that line.
 3. **The parser runs in layers.** Deterministic rules come first: instant, offline, free, and
-   they score their own confidence. An LLM is optional, and it only *classifies numbered lines*:
-   the app rebuilds text from the original, so it can't hallucinate lines. Anything the model
-   skips goes back through the rule-based parser, flagged for review. A review UI (hover `•••` or
-   right-click) fixes the rest.
+   they score their own confidence. There is no model in the app: for a script the rules can't
+   make sense of, Copy AI Prompt has a chatbot of the person's choosing lay it out first. A
+   review UI (hover `•••` or right-click) fixes the rest.
 4. **One engine for both modes.** `RehearsalPlanner` (pure, tested) turns a script into steps.
    `RehearsalEngine` runs them. Listen and Perform differ only in how the actor's lines are
    planned, and so does export.
@@ -191,8 +239,8 @@ Mobile/                     The iPhone app's Xcode shell (generated from project
    Two on-device recognisers run on one `SpeechAnalyzer`: `DictationTranscriber` reports each word
    as it's said, `SpeechTranscriber` is a second slower but sturdier in noise. `LineTracker` merges
    them: a word either one caught counts, and once heard it stays heard, so a recogniser changing
-   its mind never moves progress backwards. One wrong word never fails a line (short of Strict at
-   100%), because on a three-word line it's as likely the recogniser's mistake as the actor's.
+   its mind never moves progress backwards. The mistakes a line is allowed are a share of its words (at 70%, one
+   in a three-word line, three in a ten-word one), so a one-word line said wrong is corrected.
    The app also never hears itself: the microphone opens only on the actor's turn, after the cast's
    audio stops. The recognisers are primed with the line's words (`contextualStrings`), and voice
    activity uses an adaptive noise floor, which helps in noisy classrooms.
@@ -203,8 +251,7 @@ Mobile/                     The iPhone app's Xcode shell (generated from project
 
 ## Privacy
 
-No accounts, no analytics, no server. API keys are stored in `~/Library/Application Support/LineLearner/api-keys.json` (readable only by your user account) and sent only to the
-provider they belong to. Microphone audio is transcribed on-device and never stored. Kokoro runs on-device: the
+No analytics, no server, and no account unless you want cloud voices. Signing in to OpenRouter happens in your browser; the key it gives this Mac is stored in `~/Library/Application Support/LineLearner/api-keys.json` (readable only by your user account) and sent only to OpenRouter, along with the lines to be spoken. Microphone audio is transcribed on-device and never stored. On Apple Watch it isn't transcribed at all, only measured for loudness. Scripts and voices go between your iPhone and watch directly. Kokoro runs on-device: the
 model and the open-source [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine are downloaded from GitHub
 once (checked against pinned SHA-256 hashes; a dropped connection resumes where it stopped) into `~/Library/Application Support/LineLearner/Models`, and
 text never leaves your Mac. Kokoro-82M and sherpa-onnx are Apache-2.0; sherpa-onnx includes espeak-ng (GPL-3.0).

@@ -164,7 +164,7 @@ final class AudioPreparer {
 
     func summary(for script: Script, settings: AppSettings) -> Summary {
         let labelled = voices.labelledRequests(for: script, readDirections: settings.readStageDirections, readHeadings: settings.readSceneHeadings,
-                                               cueWords: settings.cueWords)
+                                               cueWords: RehearsalDefaults.cueWords)
         let all = labelled.map(\.request)
         let cachedURLs = all.map { voices.cachedURL(for: $0) }
         let missing = zip(all, cachedURLs).filter { $0.1 == nil }.map(\.0)
@@ -284,6 +284,7 @@ enum ScriptPackage {
         let total = bytes.reduce(0, +)
         let workspace = FileManager.default.temporaryDirectory.appendingPathComponent("llpack-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: workspace) }
+        // The app's old name: it's the folder inside every package, and phones look for it.
         let root = workspace.appendingPathComponent("Line Learner Script")
         let audio = root.appendingPathComponent("audio")
         try FileManager.default.createDirectory(at: audio, withIntermediateDirectories: true)
@@ -345,7 +346,7 @@ enum ScriptPackage {
             }
         }
         guard let scriptURL else {
-            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "That file isn't a Line Learner script package."])
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "That file isn't a Greenroom script package."])
         }
         let script = try ScriptStore.decoder.decode(Script.self, from: Data(contentsOf: scriptURL))
 

@@ -43,14 +43,14 @@ struct RootView: View {
             if let script = model.selectedScript { PrepareAudioView(script: script) }
         }
         .confirmationDialog("Re-analyse this script?", isPresented: $model.reanalysisRequest.isPresent()) {
-            Button(model.reanalysisRequest?.useAI == true ? "Re-analyse with AI" : "Re-analyse") {
-                if let request = model.reanalysisRequest { Task { await model.reanalyze(request.id, useAI: request.useAI) } }
+            Button("Re-analyse") {
+                if let id = model.reanalysisRequest { Task { await model.reanalyze(id) } }
                 model.reanalysisRequest = nil
             }
         } message: {
             Text("Every line is rebuilt from the original text, so changes you made to lines (their text, speaker or type) are replaced. Voices, casting notes and who you're playing are kept.")
         }
-        .alert("Line Learner", isPresented: $model.alert.isPresent()) {
+        .alert("Greenroom", isPresented: $model.alert.isPresent()) {
             Button("OK") { model.alert = nil }
         } message: {
             Text(model.alert ?? "")
@@ -89,10 +89,7 @@ private struct Sidebar: View {
                             Button("Duplicate") { model.store.duplicate(script.id) }
                             Button("Prepare All Audio…") { model.selectedScriptID = script.id; model.showPrepareAudio = true }
                             Button("Share with Audio…") { model.selectedScriptID = script.id; model.exportPackage() }
-                            Button("Re-analyse Script…") { model.requestReanalysis(script.id, useAI: false) }
-                            if model.settings.analysisEngine != .rulesOnly {
-                                Button("Re-analyse with AI…") { model.requestReanalysis(script.id, useAI: true) }
-                            }
+                            Button("Re-analyse Script…") { model.reanalysisRequest = script.id }
                             Divider()
                             Button("Delete…", role: .destructive) { deleting = script }
                         }
@@ -378,12 +375,7 @@ struct ScriptWorkspace: View {
                         Button("Jump to First Unsure Block") { model.scrollTarget = first.id }
                         Divider()
                     }
-                    Button("Re-analyse with Built-in Rules…") { model.requestReanalysis(script.id, useAI: false) }
-                    if model.settings.analysisEngine != .rulesOnly {
-                        Button(model.settings.analysisEngine == .onDevice ? "Re-analyse with Apple Intelligence" : "Re-analyse with AI") {
-                            model.requestReanalysis(script.id, useAI: true)
-                        }
-                    }
+                    Button("Re-analyse Script…") { model.reanalysisRequest = script.id }
                 } label: {
                     if model.reanalyzing.contains(script.id) {
                         ProgressView().controlSize(.small)
@@ -427,7 +419,7 @@ struct WelcomeView: View {
                 .foregroundStyle(LinearGradient(colors: [Theme.color(forIndex: 0), Theme.color(forIndex: 3)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .symbolEffect(.bounce, options: .nonRepeating)
             VStack(spacing: 6) {
-                Text("Line Learner").font(.system(size: 34, weight: .bold, design: .serif))
+                Text("Greenroom").font(.system(size: 34, weight: .bold, design: .serif))
                 Text("Learn your lines by running scenes with a cast of voices\nthat waits for you to say yours.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)

@@ -5,7 +5,7 @@ import Foundation
 enum SampleScript {
     static let fountain = #"""
 Title: The Box
-Author: Line Learner Sample
+Author: Greenroom Sample
 
 INT. KITCHEN - NIGHT
 

@@ -67,7 +67,7 @@ enum Diagnostics {
             var last = -1.0
             do {
                 let count = try await ScriptPackage.export(script, requests: model.audioRequests(for: script), voices: model.voices,
-                                                         cueWords: model.settings.cueWords, to: destination) { p in
+                                                         cueWords: RehearsalDefaults.cueWords, to: destination) { p in
                     let t = Date().timeIntervalSince(start)
                     guard t - last >= 1 else { return }
                     last = t

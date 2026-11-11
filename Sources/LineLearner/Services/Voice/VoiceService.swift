@@ -30,41 +30,31 @@ final class VoiceService {
 
     // MARK: Providers
 
-    /// Built fresh from settings + Keychain each time, so key changes apply immediately.
+    /// Built fresh from settings and the sign-in each time, so signing in applies immediately.
     func provider(_ id: String) -> any SpeechProvider {
         switch id {
-        case OpenAICompatibleSpeechProvider.openRouterID:
-            OpenAICompatibleSpeechProvider(
-                flavor: .openRouter, apiKey: APIKeys.get(.openRouter), model: settings.openRouterTTSModel,
-                sendInstructions: settings.sendActingDirections && settings.openRouterTTSModel.contains("gpt-4o-mini-tts"))
-        case OpenAICompatibleSpeechProvider.openAIID:
-            OpenAICompatibleSpeechProvider(
-                flavor: .openAI, apiKey: APIKeys.get(.openAI), model: settings.openAITTSModel, sendInstructions: settings.sendActingDirections)
-        case ElevenLabsProvider.providerID:
-            ElevenLabsProvider(apiKey: APIKeys.get(.elevenLabs), model: settings.elevenLabsModel)
+        case OpenRouterProvider.providerID:
+            OpenRouterProvider(apiKey: OpenRouterKey.get(), model: settings.openRouterTTSModel,
+                               sendInstructions: settings.openRouterTTSModel.contains("gpt-4o-mini-tts"))
         case RecordingProvider.providerID:
             RecordingProvider()
         case BreezeProvider.providerID:
             BreezeProvider()
         case KokoroProvider.providerID, KokoroProvider.legacyProviderID:
             KokoroProvider()
+        case _ where RetiredProvider.names[id] != nil:
+            RetiredProvider(id: id)
         default:
-            AppleSpeechProvider(includeStandardVoices: settings.showStandardAppleVoices)
+            AppleSpeechProvider()
         }
     }
 
-    static let providerIDs = [AppleSpeechProvider.providerID, BreezeProvider.providerID, KokoroProvider.providerID,
-                              OpenAICompatibleSpeechProvider.openRouterID, OpenAICompatibleSpeechProvider.openAIID, ElevenLabsProvider.providerID]
+    static let providerIDs = [AppleSpeechProvider.providerID, BreezeProvider.providerID, KokoroProvider.providerID, OpenRouterProvider.providerID]
 
     var providers: [any SpeechProvider] { Self.providerIDs.map(provider) }
 
     func model(for providerID: String) -> String? {
-        switch providerID {
-        case OpenAICompatibleSpeechProvider.openRouterID: settings.openRouterTTSModel
-        case OpenAICompatibleSpeechProvider.openAIID: settings.openAITTSModel
-        case ElevenLabsProvider.providerID: settings.elevenLabsModel
-        default: nil
-        }
+        providerID == OpenRouterProvider.providerID ? settings.openRouterTTSModel : nil
     }
 
     @discardableResult
@@ -254,13 +244,8 @@ final class VoiceService {
 
     /// Rough cost estimate for cloud voices (USD per million characters, conservative).
     func estimatedCost(characters: Int, providerID: String) -> Double? {
-        let perMillion: Double? = switch providerID {
-        case OpenAICompatibleSpeechProvider.openRouterID:
-            openRouterModels.first { $0.id == settings.openRouterTTSModel }.map { $0.isFree ? 0 : ($0.dollarsPerMillionCharacters ?? 15) } ?? 15
-        case OpenAICompatibleSpeechProvider.openAIID: 15
-        case ElevenLabsProvider.providerID: 100
-        default: nil
-        }
+        guard providerID == OpenRouterProvider.providerID else { return nil }
+        let perMillion: Double? = openRouterModels.first { $0.id == settings.openRouterTTSModel }.map { $0.isFree ? 0 : ($0.dollarsPerMillionCharacters ?? 15) } ?? 15
         return perMillion.map { Double(characters) / 1_000_000 * $0 }
     }
 }

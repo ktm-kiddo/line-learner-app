@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "FE93499D290F26E362AD2E3E"
-               BuildableName = "Line Learner.app"
+               BuildableName = "Greenroom.app"
                BlueprintName = "LineLearnerApp"
                ReferencedContainer = "container:LineLearner.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FE93499D290F26E362AD2E3E"
-            BuildableName = "Line Learner.app"
+            BuildableName = "Greenroom.app"
             BlueprintName = "LineLearnerApp"
             ReferencedContainer = "container:LineLearner.xcodeproj">
          </BuildableReference>
@@ -64,11 +64,14 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FE93499D290F26E362AD2E3E"
-            BuildableName = "Line Learner.app"
+            BuildableName = "Greenroom.app"
             BlueprintName = "LineLearnerApp"
             ReferencedContainer = "container:LineLearner.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <StoreKitConfigurationFileReference
+         identifier = "../../Supporter.storekit">
+      </StoreKitConfigurationFileReference>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -81,7 +84,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FE93499D290F26E362AD2E3E"
-            BuildableName = "Line Learner.app"
+            BuildableName = "Greenroom.app"
             BlueprintName = "LineLearnerApp"
             ReferencedContainer = "container:LineLearner.xcodeproj">
          </BuildableReference>

@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import LineLearnerCore
 #if os(iOS)
@@ -144,4 +145,14 @@ enum Screen {
         UIApplication.shared.isIdleTimerDisabled = on
         #endif
     }
+
+    /// Not on screen: behind another app, or woken by the watch without ever being opened.
+    static var isInBackground: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .background
+        #else
+        false
+        #endif
+    }
 }
+#endif

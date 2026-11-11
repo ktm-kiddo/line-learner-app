@@ -68,6 +68,8 @@ nonisolated extension AudioEffects {
     }
 }
 
+// (Not on Apple Watch, which has nothing to stretch with: it plays clips as they come.)
+#if !os(watchOS)
 nonisolated extension AudioEffects {
     /// Changes speed without changing pitch, offline, with Apple's highest-quality ("spectral")
     /// time-stretch. Far cleaner than stretching live during playback, which is what made sped-up
@@ -109,3 +111,4 @@ nonisolated extension AudioEffects {
         try FileManager.default.moveItem(at: temp, to: destination)
     }
 }
+#endif

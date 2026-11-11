@@ -18,7 +18,8 @@ final class ClipPlayer {
     private(set) var level: Double = 0
 
     @ObservationIgnored private let engine = AVAudioEngine()
-    @ObservationIgnored private var active: [(node: AVAudioPlayerNode, pitch: AVAudioUnitTimePitch, level: AVAudioUnitEQ)] = []
+    /// Each playing clip, and what it passes through on its way out (speed, then loudness).
+    @ObservationIgnored private var active: [(node: AVAudioPlayerNode, units: [AVAudioNode])] = []
     /// Per-clip leveling gain and speech bounds; clips never change once rendered, so keyed by path.
     @ObservationIgnored private var analysis: [String: (gain: Float, speech: Range<AVAudioFramePosition>)] = [:]
     /// Brings every voice to the same loudness.
@@ -64,22 +65,32 @@ final class ClipPlayer {
                 let start = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.02))
                 for (i, file) in files.enumerated() {
                     let node = AVAudioPlayerNode()
-                    let pitch = AVAudioUnitTimePitch()
-                    let level = AVAudioUnitEQ(numberOfBands: 0)
                     let info = analyse(urls[i])
+                    var units: [AVAudioNode] = []
+                    // Ensemble voices slightly quieter each so the sum isn't harsh.
+                    node.volume = files.count > 1 ? 0.75 : 1
+                    #if os(watchOS)
+                    // Apple Watch has neither unit: clips are made for it at the speed and loudness
+                    // they play at, and a loud one can still be turned down.
+                    if levelVoices, let info { node.volume *= min(1, info.gain) }
+                    #else
+                    let level = AVAudioUnitEQ(numberOfBands: 0)
                     if levelVoices, let info { level.globalGain = 20 * log10(info.gain) }
+                    units.append(level)
+                    let pitch = AVAudioUnitTimePitch()
                     let clipRate = i < clipRates.count ? clipRates[i] : 1
                     pitch.rate = Float(min(4, max(0.25, rate * clipRate)))
                     // At 1× the stretcher is switched off entirely, so audio passes through untouched.
                     pitch.bypass = abs(rate * clipRate - 1) < 0.01
+                    units.insert(pitch, at: 0)
+                    #endif
                     engine.attach(node)
-                    engine.attach(pitch)
-                    engine.attach(level)
-                    engine.connect(node, to: pitch, format: file.processingFormat)
-                    engine.connect(pitch, to: level, format: file.processingFormat)
-                    engine.connect(level, to: engine.mainMixerNode, format: file.processingFormat)
-                    // Ensemble voices slightly quieter each so the sum isn't harsh.
-                    node.volume = files.count > 1 ? 0.75 : 1
+                    var last: AVAudioNode = node
+                    for unit in units + [engine.mainMixerNode] {
+                        if unit !== engine.mainMixerNode { engine.attach(unit) }
+                        engine.connect(last, to: unit, format: file.processingFormat)
+                        last = unit
+                    }
                     let completion = Self.makeCompletion { [weak self] in self?.clipFinished(token) }
                     if trimSilence, let speech = info?.speech, speech.count > 0, speech.count < file.length,
                        speech.lowerBound >= 0, speech.upperBound <= file.length {
@@ -88,7 +99,7 @@ final class ClipPlayer {
                     } else {
                         node.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack, completionHandler: completion)
                     }
-                    active.append((node, pitch, level))
+                    active.append((node, units))
                     // A tiny stagger makes a group line feel human rather than robotic unison.
                     let offset = AVAudioTime.hostTime(forSeconds: Double(i) * 0.06)
                     node.play(at: AVAudioTime(hostTime: start.hostTime + offset))
@@ -102,16 +113,15 @@ final class ClipPlayer {
 
     func stop() {
         generation += 1
-        for (node, _, _) in active { node.stop() }
+        for (node, _) in active { node.stop() }
         detachAll()
         finish()
     }
 
     private func detachAll() {
-        for (node, pitch, level) in active {
+        for (node, units) in active {
             engine.detach(node)
-            engine.detach(pitch)
-            engine.detach(level)
+            units.forEach(engine.detach)
         }
         active.removeAll()
     }

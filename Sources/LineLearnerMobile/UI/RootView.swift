@@ -1,12 +1,20 @@
+#if !os(watchOS)
+// The iPhone app only: the watch app (LineLearnerWatch) shares this module's engine, not its screens.
 import SwiftUI
 import LineLearnerCore
 
 /// The whole app, for the iOS app target to show: the library, and a script once opened.
 /// Files opened from AirDrop, Files or Mail arrive through `onOpenURL` and are imported.
 public struct LineLearnerRootView: View {
-    @State private var model = PhoneModel()
+    @State private var model = PhoneModel.shared
 
     public init() {}
+
+    /// Call as the app launches, before any screen exists: starts listening for the Apple Watch,
+    /// which can launch the app in the background to fetch scripts or control a rehearsal.
+    public static func prepare() {
+        _ = PhoneModel.shared
+    }
 
     public var body: some View {
         @Bindable var model = model
@@ -15,6 +23,10 @@ public struct LineLearnerRootView: View {
                 .navigationDestination(for: UUID.self) { ScriptView(scriptID: $0) }
         }
         .environment(model)
+        .themed(model.theme)
+        #if os(iOS)
+        .onChange(of: model.theme, initial: true) { _, theme in theme.applyToWindows() }
+        #endif
         .onOpenURL { model.open($0) }
         .overlay {
             if let importing = model.importing { ImportingOverlay(importing: importing) }
@@ -52,3 +64,4 @@ private struct ImportingOverlay: View {
         .transition(.opacity)
     }
 }
+#endif

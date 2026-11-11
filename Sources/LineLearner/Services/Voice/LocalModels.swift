@@ -170,7 +170,7 @@ nonisolated enum LocalModelCatalog {
         license: .init(name: "BreezeBlue Research and Non-Commercial License",
                        url: URL(string: "https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE")!,
                        summary: "Free for personal, educational and research use. Not for commercial use, including anything you sell or are paid for."),
-        note: "Slower than real time (about 8–12 seconds a line, and ~10 GB of memory while working), so render a script ahead with Prepare Audio: a whole play takes well under an hour.",
+        note: "Slow: about 8–12 seconds a line (and ~10 GB of memory while working), so a short play takes under an hour and a full-length one several hours. Render ahead with Prepare Audio, overnight if need be; lines already made are kept.",
         minimumMemoryGB: 16)
 
     static let all = [breeze, kokoro]

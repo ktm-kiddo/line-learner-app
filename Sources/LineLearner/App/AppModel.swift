@@ -14,6 +14,7 @@ final class AppModel {
     let preparer: AudioPreparer
     let previewPlayer = ClipPlayer()
     let localModels = LocalModels()
+    let openRouter = OpenRouterAccount()
     @ObservationIgnored private var mediaKeys: MediaKeys?
 
     var selectedScriptID: UUID? {
@@ -36,7 +37,7 @@ final class AppModel {
     /// What Find Line is searching for. Kept here, not in the view that opens it: the search lives in a
     /// toolbar popover, which doesn't redraw when its parent's state changes (stale results).
     var findQuery = ""
-    /// Settings opens on this tab next (e.g. Local Voices from the Cast panel).
+    /// Settings opens on this tab next (e.g. Voices from the Cast panel).
     var settingsTab: Int?
     var recordingSession: RecordingSession?
     var showInspector = true
@@ -119,7 +120,7 @@ final class AppModel {
         engine.clearError() // a line with nothing left to rehearse after it just stays unplaced
     }
 
-    /// The default voice provider, or Apple's voices when it isn't set up (no API key), so a new
+    /// The default voice provider, or Apple's voices when it isn't set up (not signed in, model not downloaded), so a new
     /// script is never cast with voices that can't speak.
     var castingProviderID: String {
         voices.provider(settings.defaultProviderID).isReady ? settings.defaultProviderID : AppleSpeechProvider.providerID
@@ -207,7 +208,7 @@ final class AppModel {
     /// Every clip this script uses in rehearsal, given current reading settings.
     func audioRequests(for script: Script) -> [SpeechRequest] {
         voices.allRequests(for: script, readDirections: settings.readStageDirections, readHeadings: settings.readSceneHeadings,
-                           cueWords: settings.cueWords)
+                           cueWords: RehearsalDefaults.cueWords)
     }
 
     /// A "Share Script with Audio" in progress (or just finished), shown on the progress screen.
@@ -243,7 +244,7 @@ final class AppModel {
             defer { packageTask = nil }
             do {
                 let requests = audioRequests(for: script)
-                let count = try await ScriptPackage.export(script, requests: requests, voices: voices, cueWords: settings.cueWords, to: url) { p in
+                let count = try await ScriptPackage.export(script, requests: requests, voices: voices, cueWords: RehearsalDefaults.cueWords, to: url) { p in
                     guard var export = self.packageExport, export.isWorking else { return }
                     export.stage = p.stage == .gathering ? .gathering : .compressing
                     (export.done, export.total, export.files) = (p.done, p.total, p.files)
@@ -284,17 +285,13 @@ final class AppModel {
 
     private(set) var reanalyzing: Set<UUID> = []
 
-    /// Re-reads a script's source with the current parser (optionally checked by AI), keeping
+    /// Re-reads a script's source with the current parser, keeping
     /// each character's voice, colour and notes, and progress on lines that didn't change.
     /// Asks before re-analysing: it rebuilds every line from the original text, so hand edits to
     /// lines are replaced (voices, notes and who you're playing are kept).
-    var reanalysisRequest: (id: UUID, useAI: Bool)?
+    var reanalysisRequest: UUID?
 
-    func requestReanalysis(_ id: UUID, useAI: Bool) {
-        reanalysisRequest = (id, useAI)
-    }
-
-    func reanalyze(_ id: UUID, useAI: Bool) async {
+    func reanalyze(_ id: UUID) async {
         guard let script = store.script(id), !script.sourceText.isEmpty else {
             alert = "This script has no saved source text to re-analyse."
             return
@@ -304,17 +301,7 @@ final class AppModel {
         defer { reanalyzing.remove(id) }
         if engine.scriptID == id { engine.stop() }
         let source = script.sourceText
-        var result = ScriptParser().parse(source)
-        if useAI {
-            do {
-                let client = try analysisClient()
-                let refinement = try await ScriptAnalyzer.refine(raw: source, fallback: result, client: client) { _ in }
-                result = refinement.result
-                if let summary = refinement.summary { alert = summary }
-            } catch {
-                alert = "AI analysis failed: \(error.localizedDescription) Used the built-in reading instead."
-            }
-        }
+        let result = ScriptParser().parse(source)
         // Re-read after the wait: anything changed meanwhile (a voice, a rename) is kept.
         guard let current = store.script(id) else { return }
         var updated = Self.carryOver(from: current, into: result)
@@ -367,19 +354,6 @@ final class AppModel {
         }
         updated.myCharacterIDs = current.myCharacterIDs.filter { id in characters.contains { $0.id == id } }
         return updated
-    }
-
-    func analysisClient() throws -> any LLMClient {
-        switch settings.analysisEngine {
-        case .onDevice:
-            guard OnDeviceClient.availability.isAvailable else { throw LLMError.unavailable(OnDeviceClient.availability.reason) }
-            return OnDeviceClient()
-        case .openRouter:
-            guard let key = APIKeys.get(.openRouter) else { throw LLMError.missingKey("OpenRouter") }
-            return OpenRouterClient(apiKey: key, model: settings.openRouterChatModel)
-        case .rulesOnly:
-            throw LLMError.unavailable("AI analysis is turned off in Settings → AI.")
-        }
     }
 
     // MARK: Editing helpers
@@ -462,7 +436,6 @@ final class AppModel {
                 let request = SpeechRequest(text: SpeechText.forVoice(text), voice: BreezeProvider.personal(voice, owner: role?.id.uuidString ?? "sample"),
                                             direction: nil, persona: role.map { VoiceCasting.persona(for: $0, voice: voice) })
                 let url = try await voices.playable(try await voices.clip(for: request), rate: request.playbackRate)
-                previewPlayer.levelVoices = settings.levelVoices
                 try await previewPlayer.play([url])
             } catch is CancellationError {
             } catch {
@@ -517,7 +490,7 @@ enum ScriptFileFormat: CaseIterable {
     }
     var title: String {
         switch self {
-        case .lineLearner: "Line Learner File (share with your cast)…"
+        case .lineLearner: "Greenroom File (share with your cast)…"
         case .fountain: "Fountain Screenplay…"
         case .sides: "Sides with My Lines Marked…"
         }

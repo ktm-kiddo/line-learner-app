@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import UniformTypeIdentifiers
 import LineLearnerCore
@@ -6,6 +7,7 @@ import LineLearnerCore
 struct LibraryView: View {
     @Environment(PhoneModel.self) private var model
     @State private var choosingFile = false
+    @State private var showingSettings = false
     @State private var deleting: Script?
 
     static let fileTypes: [UTType] = [
@@ -27,6 +29,7 @@ struct LibraryView: View {
                 .contextMenu {
                     Button(role: .destructive) { deleting = script } label: { Label("Delete", systemImage: "trash") }
                 }
+                .listRowBackground(model.theme.card)
             }
             if !scripts.isEmpty {
                 Section {
@@ -35,23 +38,29 @@ struct LibraryView: View {
                 }
             }
         }
+        .scrollContentBackground(model.theme.page == nil ? .automatic : .hidden)
+        .pageBackground(model.theme)
         .overlay {
             if scripts.isEmpty {
                 ContentUnavailableView {
                     Label("No Scripts Yet", systemImage: "theatermasks")
                 } description: {
-                    Text("Make a script in Line Learner on your Mac, choose **Share Script with Audio**, and AirDrop the file to this iPhone. It opens here, with every voice.")
+                    Text("Make a script in Greenroom on your Mac, choose **Share Script with Audio**, and AirDrop the file to this iPhone. It opens here, with every voice.")
                 } actions: {
                     Button("Open from Files") { choosingFile = true }
                         .buttonStyle(.borderedProminent)
                 }
             }
         }
-        .navigationTitle("Line Learner")
+        .navigationTitle("Greenroom")
         .toolbar {
-            ToolbarItem(placement: .trailingBar) {
+            ToolbarItemGroup(placement: .trailingBar) {
+                Button { showingSettings = true } label: { Label("Settings", systemImage: "slider.horizontal.3") }
                 Button { choosingFile = true } label: { Label("Open from Files", systemImage: "plus") }
             }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsSheet().themed(model.theme)
         }
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: Self.fileTypes) { result in
             if case .success(let url) = result { model.open(url) }
@@ -111,3 +120,4 @@ private struct ScriptRow: View {
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 }
+#endif

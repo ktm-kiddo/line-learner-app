@@ -14,8 +14,6 @@ enum Entry {
             SnapshotRunner.run(outputDirectory: URL(fileURLWithPath: dir))
         } else if args.contains("--layoutcheck") {
             SnapshotRunner.layoutCheck(variant: value(after: "--layoutcheck") ?? "root")
-        } else if let path = value(after: "--aitest") {
-            SnapshotRunner.aiTest(path: path)
         } else if args.contains("--voicetest") {
             VoiceTest.run(filter: value(after: "--voicetest"))
         } else if args.contains("--audiostatus") {
@@ -43,7 +41,7 @@ struct LineLearnerApp: App {
     @State private var model = AppModel(storeDirectory: AutoTest.libraryDirectory)
 
     var body: some Scene {
-        WindowGroup("Line Learner") {
+        WindowGroup("Greenroom") {
             RootView()
                 .environment(model)
                 .frame(minWidth: 900, minHeight: 620)

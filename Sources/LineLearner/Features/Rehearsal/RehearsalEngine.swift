@@ -319,8 +319,6 @@ final class RehearsalEngine {
         for (url, rate) in zip(urls, rates) { playable.append(try await voices.playable(url, rate: rate * settings.playbackRate)) }
         try Task.checkCancellation()
         phase = .speaking
-        player.levelVoices = settings.levelVoices
-        player.trimSilence = settings.trimSilence
         try await player.play(playable)
     }
 
@@ -402,26 +400,15 @@ final class RehearsalEngine {
             live = judged ? final : nil
             phase = .reviewing
             let accuracy = judged ? final.accuracy : 1
-            if settings.strictMode, judged, !final.passes(settings.strictThreshold), attempts < 2 {
-                listener.stop()
-                attempts += 1
-                if settings.playChime { Chime.tryAgain() }
-                hint = "Try again"
-                try await Task.sleep(for: .seconds(1.2))
-                hintLevel = 0
-                hint = nil
-                live = matcher.match("")
-                continue
-            }
             if accuracy >= 0.9, settings.playChime { Chime.lineComplete() }
-            if settings.teachAfterMistake, judged, !final.passes(0.7), let speaker = block.characterID {
+            if settings.mistakeHelp != .carryOn, judged, !final.passes(0.7), let speaker = block.characterID {
                 // Model the line once, in the character's voice, so the right words stick.
                 hint = "Here's how it goes…"
                 listener.stop() // never hear ourselves
                 self.speaker = .character(speaker)
                 try await speak(voices.requests(for: .character(speaker), text: block.spokenText, direction: nil, in: script))
                 self.speaker = nil
-                if settings.sayAgainAfterReplay, attempts < 2 {
+                if settings.mistakeHelp == .tryAgain, attempts < 2 {
                     // Then you say it back, until it's right or you've had three goes.
                     attempts += 1
                     hint = "Now you say it"
@@ -532,7 +519,7 @@ final class RehearsalEngine {
         o.myCharacters = script.myCharacterIDs
         o.readStageDirections = settings.readStageDirections
         o.readSceneHeadings = settings.readSceneHeadings
-        o.cueStyle = cueDrill && mode == .perform ? .cuesOnly(lastWords: settings.cueWords) : .everything
+        o.cueStyle = cueDrill && mode == .perform ? .cuesOnly(lastWords: RehearsalDefaults.cueWords) : .everything
         o.silenceMyLinesInListen = silenceMyLines
         return o
     }

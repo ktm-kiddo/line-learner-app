@@ -6,7 +6,7 @@ import LineLearnerCore
 /// The keyboard's ⏯ ⏮ ⏭ keys (and headphone buttons) control the rehearsal, like any media player.
 ///
 /// macOS sends those keys to the app that last reported itself as playing, so this keeps the
-/// system's Now Playing info in step with the engine: Line Learner takes the keys once you play a
+/// system's Now Playing info in step with the engine: Greenroom takes the keys once you play a
 /// script, and keeps them while it's paused.
 final class MediaKeys {
     private unowned let model: AppModel
@@ -80,7 +80,7 @@ final class MediaKeys {
         }
         var details: [String: Any] = [
             MPMediaItemPropertyTitle: script.title,
-            MPMediaItemPropertyArtist: speakerName(engine.speaker, in: script) ?? "Line Learner",
+            MPMediaItemPropertyArtist: speakerName(engine.speaker, in: script) ?? "Greenroom",
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]

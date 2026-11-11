@@ -213,7 +213,6 @@ struct AudioReadinessButton: View {
         h.combine(model.preparer.job?.done)
         h.combine(model.settings.readStageDirections)
         h.combine(model.settings.readSceneHeadings)
-        h.combine(model.settings.cueWords)
         return h.finalize()
     }
 }

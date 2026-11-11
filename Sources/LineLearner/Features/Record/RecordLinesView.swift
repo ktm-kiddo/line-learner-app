@@ -202,7 +202,7 @@ struct RecordLinesView: View {
         playing = false
         Task {
             guard await Microphone.requestAccess() else {
-                message = "Line Learner can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone."
+                message = "Greenroom can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone."
                 return
             }
             do { try recorder.start() } catch { message = error.localizedDescription }
@@ -213,7 +213,6 @@ struct RecordLinesView: View {
         if playing { model.previewPlayer.stop(); playing = false; return }
         guard let take else { return }
         playing = true
-        model.previewPlayer.trimSilence = model.settings.trimSilence
         Task {
             try? await model.previewPlayer.play([take])
             playing = false

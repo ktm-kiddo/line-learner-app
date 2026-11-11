@@ -17,7 +17,6 @@ nonisolated struct BreezeProvider: SpeechProvider {
     var fileExtension: String { "wav" }
     var isReady: Bool { LocalModelCatalog.isInstalled(LocalModelCatalog.breeze) }
     var setupLabel: String { "Download Breeze TTS 2…" }
-    var isLocalModel: Bool { true }
     /// The casting note designs the voice and directions shape the line: both change the sound.
     func usesInstructions(for request: SpeechRequest) -> Bool { true }
 
@@ -124,7 +123,7 @@ enum BreezeError: LocalizedError {
     case notInstalled, engine(String)
     var errorDescription: String? {
         switch self {
-        case .notInstalled: "Breeze TTS 2 isn't downloaded yet. Download it in Settings → Local Voices."
+        case .notInstalled: "Breeze TTS 2 isn't downloaded yet. Download it in Settings → Voices."
         case .engine(let message): message
         }
     }
@@ -280,7 +279,7 @@ actor BreezeEngine {
         isReady = false
         let message = wasReady
             ? "Breeze's speech engine stopped unexpectedly (\(status)). It restarts on the next line."
-            : "Breeze's speech engine couldn't start (\(status)). If this keeps happening, delete and download Breeze again in Settings → Local Voices."
+            : "Breeze's speech engine couldn't start (\(status)). If this keeps happening, delete and download Breeze again in Settings → Voices."
         readyWaiters.forEach { $0.resume(throwing: BreezeError.engine(message)) }
         readyWaiters = []
         pending.values.forEach { $0.resume(throwing: BreezeError.engine(message)) }
@@ -314,7 +313,7 @@ actor BreezeEngine {
     // MARK: Worker
 
     static let workerScript = #"""
-    """Line Learner's Breeze TTS 2 worker. Loads the model once, then renders requests.
+    """Greenroom's Breeze TTS 2 worker. Loads the model once, then renders requests.
 
     Protocol: one JSON object per line on stdin; one JSON reply per line on stdout.
       {"id": 1, "text": "...", "out": "/path.wav", "instruct": "...", "ref_audio": "/ref.wav",

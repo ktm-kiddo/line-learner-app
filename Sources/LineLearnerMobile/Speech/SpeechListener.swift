@@ -1,3 +1,4 @@
+#if canImport(Speech)
 import AVFoundation
 import Observation
 import Speech
@@ -10,6 +11,8 @@ import Speech
 /// with the scripted words (`contextualStrings`) so character names and unusual vocabulary are
 /// recognised more reliably. Voice activity uses an adaptive noise floor, so a noisy classroom
 /// doesn't count as "still talking".
+///
+/// (Apple Watch has no speech recognition: there, `VoiceListener.swift` stands in for this.)
 @Observable
 final class SpeechListener {
     enum Access: Equatable { case unknown, granted, denied(String) }
@@ -21,6 +24,8 @@ final class SpeechListener {
     /// Voice energy was detected at this time.
     private(set) var lastActivity = Date.distantPast
     private(set) var heardSpeech = false
+    /// Seconds of voice heard this line: all there is to go on when words aren't being recognised.
+    private(set) var voiced = 0.0
     private(set) var access: Access = .unknown
     /// Words are being recognised (a recogniser for the language is on this device).
     /// Without it, lines end on silence and ✓, and the status line says so.
@@ -55,7 +60,7 @@ final class SpeechListener {
         if access == .granted || !usesMicrophone { return true }
         guard await Microphone.requestAccess() else {
             recognitionAvailable = false
-            access = .denied("Line Learner needs the microphone to hear your lines. Turn it on in Settings → Privacy & Security → Microphone.")
+            access = .denied("Greenroom needs the microphone to hear your lines. Turn it on in Settings → Privacy & Security → Microphone.")
             return false
         }
         access = .granted
@@ -76,6 +81,7 @@ final class SpeechListener {
         heard = []
         transcripts = []
         heardSpeech = false
+        voiced = 0
         lastActivity = Date()
 
         // Audio queues up while the recognisers load, so the first word isn't lost.
@@ -130,6 +136,7 @@ final class SpeechListener {
         }
         transcripts = heard.map(\.line)
         heardSpeech = transcripts.contains { !$0.isEmpty }
+        voiced = 0
         lastActivity = Date()
     }
 
@@ -202,6 +209,8 @@ final class SpeechListener {
         noiseFloor = db < noiseFloor ? db : noiseFloor + 0.025
         let speaking = db > max(-52, noiseFloor + 12)
         if speaking {
+            // Levels arrive every 20 ms or so; a longer gap is a pause, not a voice.
+            voiced += min(0.05, Date().timeIntervalSince(lastActivity))
             lastActivity = Date()
             heardSpeech = true
         }
@@ -221,17 +230,6 @@ final class SpeechListener {
     enum ListenerError: LocalizedError {
         case noMicrophone
         var errorDescription: String? { "No microphone is available." }
-    }
-}
-
-/// Microphone permission, asked for the first time it's needed.
-nonisolated enum Microphone {
-    static func requestAccess() async -> Bool {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted: return true
-        case .undetermined: return await AVAudioApplication.requestRecordPermission()
-        default: return false
-        }
     }
 }
 
@@ -374,3 +372,4 @@ private actor ModelInstaller {
         return false
     }
 }
+#endif

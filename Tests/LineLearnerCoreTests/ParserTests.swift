@@ -247,45 +247,10 @@ struct PlannerTests {
     @Test func headingIsSpeakable() {
         #expect(RehearsalPlanner.spokenHeading("INT. KITCHEN - NIGHT") == "Interior. Kitchen. Night")
     }
-
-    @Test func aiLabelsRebuildBlocksFromSourceText() throws {
-        let raw = "Kitchen. Night.\nKID\nMom?\nPARENT: Hold on, sweetie."
-        let reply = """
-        Sure! ```json
-        {"labels":[{"from":1,"type":"heading"},{"from":2,"type":"cue","character":"KID"},{"from":3,"type":"dialogue","character":"KID"},{"from":4,"type":"dialogue","character":"PARENT"}],
-         "characters":[{"name":"PARENT","gender":"female","age":"adult","description":"distracted parent"}]}
-        ```
-        """
-        let response = try AIAnalysis.decode(reply)
-        let fallback = ScriptParser().parse(raw)
-        let r = AIAnalysis.assemble(raw: raw, responses: [response], fallback: fallback)
-        #expect(r.blocks.map(\.kind) == [.sceneHeading, .dialogue, .dialogue])
-        #expect(r.blocks[2].spokenText == "Hold on, sweetie.")
-        #expect(r.characters.first { $0.name == "PARENT" }?.descriptor == "distracted parent")
-    }
 }
 
 @Suite("Robustness")
 struct RobustnessTests {
-    @Test func unlabeledLinesAreReparsedNotLost() throws {
-        let raw = """
-        INT. GARDEN - DAY
-
-        MOM
-        Where are you?
-
-        DAD
-        Up here!
-        """
-        // The model only labelled the heading; the rest must survive via the rule-based parser.
-        let partial = try AIAnalysis.decode(#"{"labels":[{"from":1,"type":"heading"}]}"#)
-        let fallback = ScriptParser().parse(raw)
-        let r = AIAnalysis.assemble(raw: raw, responses: [partial], fallback: fallback)
-        #expect(r.blocks.map(\.kind) == [.sceneHeading, .dialogue, .dialogue])
-        #expect(r.blocks[2].spokenText == "Up here!")
-        #expect(r.blocks[1].confidence <= 0.5) // flagged for review
-        #expect(Set(r.characters.map(\.name)) == ["MOM", "DAD"])
-    }
 
     @Test func ensembleCueOfKnownSpeakersIsConfident() throws {
         let r = ScriptParser().parse(ParserTests().screenplay)
@@ -391,82 +356,6 @@ struct EmbeddedDirectionTests {
         let r = ScriptParser().parse(text)
         #expect(r.blocks.count == 3)
         #expect(r.blocks[0].spokenText.hasSuffix("outrageous fortune."))
-    }
-
-    @Test func guessesLineUpWithAINumbering() {
-        let r = ScriptParser().parse("Title: X\n\nOLIVER. Fuck it.\nPause.\nTalk?\nBERNADETTE. What?\nOLIVER. Nothing.")
-        let lines = AIAnalysis.numberedLines("Title: X\n\nOLIVER. Fuck it.\nPause.\nTalk?\nBERNADETTE. What?\nOLIVER. Nothing.")
-        let idx = lines.firstIndex(of: "Pause.")!
-        #expect(r.lineGuesses[idx]?.code == .direction)
-        #expect(r.lineGuesses[idx + 1] == LineGuess(code: .dialogue, speaker: "OLIVER"))
-    }
-}
-
-@Suite("AI line protocol")
-struct AIProtocolTests {
-    @Test func compactRepliesDecodeAndAssemble() throws {
-        let raw = EmbeddedDirectionTests.oliver
-        let rules = ScriptParser().parse(raw)
-        let lines = AIAnalysis.numberedLines(raw)
-        // Pretend the model echoed the rules but fixed nothing, in a slightly messy format.
-        let reply = "Sure:\n" + lines.indices.compactMap { i -> String? in
-            guard let g = rules.lineGuesses[i] else { return nil }
-            return i.isMultiple(of: 3) ? "L\(i + 1): [\(g.tag)]" : "\(i + 1) \(g.tag)"
-        }.joined(separator: "\n") + "\n\nCAST\nOLIVER | male | adult | Bernadette's brother"
-        let response = try AIAnalysis.decode(reply)
-        #expect(response.labels.count == rules.lineGuesses.count)
-        let r = AIAnalysis.assemble(raw: raw, responses: [response], fallback: rules)
-        #expect(r.blocks.map(\.plainText) == rules.blocks.map(\.plainText))
-        #expect(r.blocks.map(\.kind) == rules.blocks.map(\.kind))
-        #expect(r.characters.first { $0.name == "OLIVER" }?.descriptor == "Bernadette's brother")
-    }
-
-    @Test func modelCorrectionsWin() throws {
-        let raw = "MOM. Where were you?\nPause.\nAnswer me.\nKID. Nowhere."
-        let rules = ScriptParser().parse(raw)
-        // Model says line 3 is a direction (disagreeing with the rules).
-        let r = AIAnalysis.assemble(raw: raw, responses: [try AIAnalysis.decode("1 D MOM\n2 S\n3 S\n4 D KID")], fallback: rules)
-        #expect(r.blocks.map(\.kind) == [.dialogue, .direction, .direction, .dialogue])
-    }
-
-    @Test func promptsCarryGuessesAndSkipTitle() {
-        let raw = "FOUR MINUTES\n\nOLIVER. Fuck it.\nPause.\nTalk?\nBERNADETTE. What?\nOLIVER. Nothing."
-        let rules = ScriptParser().parse(raw)
-        let chunk = AIAnalysis.chunks(for: raw, knownCharacters: [], guesses: rules.lineGuesses)[0]
-        #expect(!chunk.prompt.contains("FOUR MINUTES"))
-        #expect(chunk.prompt.contains("L4 [S] Pause."))
-        #expect(chunk.prompt.contains("L5 [D OLIVER] Talk?"))
-    }
-}
-
-@Suite("Focused AI questions")
-struct FocusedQuestionTests {
-    @Test func undecidedLinesGetAQuestionAndAnswersDecode() throws {
-        let raw = "MOM. Dinner.\nShe sets down the plates.\nNow.\nDAD. Coming, coming."
-        let rules = ScriptParser().parse(raw)
-        let batch = try AIAnalysis.decode("1 D MOM\n2 S\n3 ?\n4 D DAD")
-        #expect(AIAnalysis.undecidedLines(responses: [batch], guesses: rules.lineGuesses) == [3])
-        let q = AIAnalysis.focusedQuestion(line: 3, lines: AIAnalysis.numberedLines(raw), knownCharacters: ["MOM", "DAD"])
-        #expect(q.contains(">>> Now."))
-        #expect(AIAnalysis.decodeFocused("D MOM", line: 3)?.character == "MOM")
-        #expect(AIAnalysis.decodeFocused("**S**", line: 3)?.type == "direction")
-        let answer = AIAnalysis.decodeFocused("D MOM", line: 3)!
-        let r = AIAnalysis.assemble(raw: raw, responses: [batch, .init(labels: [answer], characters: nil)], fallback: rules)
-        #expect(r.blocks.map(\.kind) == [.dialogue, .direction, .dialogue, .dialogue])
-    }
-}
-
-@Suite("AI can't break confident structure")
-struct AIGuardTests {
-    @Test func explicitCuesSurviveAWrongModel() throws {
-        let raw = EmbeddedDirectionTests.oliver
-        let rules = ScriptParser().parse(raw)
-        let lines = AIAnalysis.numberedLines(raw)
-        let cueLine = lines.firstIndex(of: "OLIVER. Twenty-one.")! + 1
-        // A flaky model: labels an explicit cue as a direction and skips everything else.
-        let r = AIAnalysis.assemble(raw: raw, responses: [try AIAnalysis.decode("\(cueLine) S")], fallback: rules)
-        #expect(r.blocks.map(\.plainText) == rules.blocks.map(\.plainText))
-        #expect(r.blocks.map(\.kind) == rules.blocks.map(\.kind))
     }
 }
 
@@ -611,43 +500,6 @@ struct ParserAuditTests {
     @Test func droppedCuesLeaveNoPhantomCharacters() {
         let r = ScriptParser().parse("THE BOX\nKID\nMom?\n\nPARENT\nWhat?\n\n2\nTHE BOX\nKID\nNothing.\n\nPARENT\nOkay then.\n")
         #expect(!r.characters.contains { $0.name == "THE BOX" })
-    }
-}
-
-@Suite("Audit regressions: AI assembly")
-struct AIAuditTests {
-    @Test func staleGuessesDontCrash() throws {
-        let old = ScriptParser().parse("KID\nMom?\n\nPARENT\nWhat?\n\nKID\nNothing.\n\nPARENT\nOkay.")
-        let r = AIAnalysis.assemble(raw: "KID\nMom?", responses: [try AIAnalysis.decode("1 C KID\n2 D KID")], fallback: old)
-        #expect(r.blocks.count >= 1)
-    }
-
-    @Test func echoedLinesGiveCleanSpeakers() throws {
-        let r = try AIAnalysis.decode("L4 [D OLIVER] OLIVER. Fuck it.\nL5 [S] Pause.\nL7 [D BERNADETTE] BERNADETTE. About what?")
-        #expect(r.labels.compactMap(\.character) == ["OLIVER", "BERNADETTE"])
-    }
-
-    @Test func fountainMarksAreStripped() throws {
-        let raw = "Title: X\n\n.THE GARDEN\n\n!He enters, slowly.\n\n@McGregor\nHello there.\n\n> SMASH CUT TO:\n"
-        let rules = ScriptParser().parse(raw)
-        let reply = AIAnalysis.numberedLines(raw).indices.compactMap { i -> String? in
-            guard let g = rules.lineGuesses[i], g.code != .ignore else { return nil }
-            return "\(i + 1) \(g.tag)"
-        }.joined(separator: "\n")
-        let r = AIAnalysis.assemble(raw: raw, responses: [try AIAnalysis.decode(reply)], fallback: rules)
-        #expect(!r.blocks.contains { [".", "!", ">", "@"].contains($0.plainText.first.map(String.init) ?? "") })
-    }
-
-    @Test func titlePageStaysOutOfTheAIResult() throws {
-        let raw = "THE BOX\nby Sam Rivera\n\nKID\nMom?\n\nPARENT\nWhat?\n\nKID\nNothing."
-        let rules = ScriptParser().parse(raw)
-        let reply = AIAnalysis.numberedLines(raw).indices.compactMap { i -> String? in
-            guard let g = rules.lineGuesses[i], g.code != .ignore else { return nil }
-            return "\(i + 1) \(g.tag)"
-        }.joined(separator: "\n")
-        let r = AIAnalysis.assemble(raw: raw, responses: [try AIAnalysis.decode(reply)], fallback: rules)
-        #expect(!r.characters.contains { $0.name.contains("BOX") })
-        #expect(!r.blocks.contains { $0.plainText.contains("Sam Rivera") })
     }
 }
 

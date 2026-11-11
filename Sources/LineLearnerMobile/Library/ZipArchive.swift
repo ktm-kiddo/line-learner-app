@@ -1,7 +1,7 @@
 import Compression
 import Foundation
 
-/// Reads zip archives: enough for Line Learner packages, which the Mac writes with `ditto`.
+/// Reads zip archives: enough for Greenroom packages, which the Mac writes with `ditto`.
 /// Handles stored and deflated entries, sizes kept only in the central directory (ditto writes
 /// data descriptors), and Zip64. iOS has no `ditto` or unzip API, hence this.
 ///
@@ -24,8 +24,8 @@ nonisolated struct ZipArchive: Sendable {
         case notAZip, unsupported(String), corrupt(String)
         var errorDescription: String? {
             switch self {
-            case .notAZip: "That file isn't a Line Learner script package."
-            case .unsupported(let why): "This package uses a format Line Learner can't read (\(why))."
+            case .notAZip: "That file isn't a Greenroom script package."
+            case .unsupported(let why): "This package uses a format Greenroom can't read (\(why))."
             case .corrupt(let why): "This package is damaged (\(why)). Try sharing it again."
             }
         }

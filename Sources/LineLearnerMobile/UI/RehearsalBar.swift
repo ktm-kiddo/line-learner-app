@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import LineLearnerCore
 
@@ -186,8 +187,8 @@ private struct SpeedMenu: View {
                 }
             }
             Section("Pacing") {
-                Picker("Pacing", selection: Binding(get: { Pacing.current(settings) }, set: { $0?.apply(to: settings) })) {
-                    ForEach(Pacing.allCases) { Text($0.title).tag(Optional($0)) }
+                Picker("Pacing", selection: $settings.pacing) {
+                    ForEach(Pacing.allCases) { Text($0.title).tag($0) }
                 }
             }
         } label: {
@@ -276,3 +277,4 @@ private struct StatusLine: View {
         .frame(height: 14)
     }
 }
+#endif

@@ -96,8 +96,8 @@ enum AudioExporter {
             speed = settings.playbackRate
             lineGap = settings.lineGap
             pauseScale = settings.pauseScale
-            levelVoices = settings.levelVoices
-            trimSilence = settings.trimSilence
+            levelVoices = true
+            trimSilence = true
             includeDirections = settings.readStageDirections
             readSceneHeadings = settings.readSceneHeadings
         }

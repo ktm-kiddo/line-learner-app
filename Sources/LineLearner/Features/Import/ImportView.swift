@@ -16,17 +16,13 @@ struct ImportView: View {
     @State private var result: ParseResult?
     /// The exact text `result` was parsed from.
     @State private var resultSource = ""
-    @State private var aiResult: ParseResult?
     @State private var status: String?
     @State private var progress: Double?
     @State private var error: String?
     @State private var promptCopied = false
     @State private var isDropTargeted = false
     @State private var parseTask: Task<Void, Never>?
-    @State private var aiTask: Task<Void, Never>?
     @State private var creating = false
-
-    private var shown: ParseResult? { aiResult ?? result }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,7 +42,7 @@ struct ImportView: View {
             if let initialURL { load(initialURL) } else if !initialText.isEmpty { text = initialText }
         }
         .onChange(of: text) { _, _ in scheduleParse() }
-        .onDisappear { parseTask?.cancel(); aiTask?.cancel() }
+        .onDisappear { parseTask?.cancel() }
     }
 
     // MARK: Source pane
@@ -56,13 +52,6 @@ struct ImportView: View {
             HStack {
                 Text("Add a Script").font(.title2.bold())
                 Spacer()
-                Button(promptCopied ? "Copied" : "Copy AI Prompt", systemImage: promptCopied ? "checkmark" : "doc.on.clipboard") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(FormattingPrompt.text, forType: .string)
-                    promptCopied = true
-                    Task { try? await Task.sleep(for: .seconds(2)); promptCopied = false }
-                }
-                .help("Copies a prompt for ChatGPT, Claude or Gemini: paste it with your script (or attach the PDF), then paste the reply here. It lays the script out exactly the way Line Learner reads best.")
                 Button("Choose File…", systemImage: "doc.badge.plus") {
                     if let url = model.openFilePanel() { load(url) }
                 }
@@ -108,6 +97,8 @@ struct ImportView: View {
                 return true
             } isTargeted: { isDropTargeted = $0 }
 
+            promptCallout
+
             if let status {
                 HStack(spacing: 8) {
                     if let progress { ProgressView(value: progress).frame(width: 120) } else { ProgressView().controlSize(.small) }
@@ -123,11 +114,43 @@ struct ImportView: View {
         .background(.background.secondary)
     }
 
+    /// The way in for scripts the parser can't make sense of alone: any chatbot the person
+    /// already uses lays the script out, and the reply pastes straight in. No account, no key.
+    private var promptCallout: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.title2)
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Messy script, or a scan?").font(.callout.weight(.semibold))
+                Text("Copy this prompt into ChatGPT, Claude or Gemini with your script (or attach the PDF), then paste the reply here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            promptButton
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12).fill(.tint.opacity(0.1)))
+    }
+
+    private var promptButton: some View {
+        Button(promptCopied ? "Copied" : "Copy AI Prompt", systemImage: promptCopied ? "checkmark" : "doc.on.clipboard") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(FormattingPrompt.text, forType: .string)
+            promptCopied = true
+            Task { try? await Task.sleep(for: .seconds(2)); promptCopied = false }
+        }
+        .help("Copies a prompt that has a chatbot lay the script out exactly the way Greenroom reads best.")
+    }
+
     // MARK: Preview pane
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let shown {
+            if let shown = result {
                 stats(shown)
                     .padding(20)
                 Divider()
@@ -152,7 +175,7 @@ struct ImportView: View {
     private func stats(_ r: ParseResult) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(aiResult != nil ? "Structured with AI" : "Detected: \(r.format.rawValue)")
+                Text("Detected: \(r.format.rawValue)")
                     .font(.headline)
                 Spacer()
                 ConfidenceBadge(confidence: r.confidence, uncertain: r.uncertainBlockCount)
@@ -172,25 +195,11 @@ struct ImportView: View {
                     Chip(text: role.displayName, color: Theme.color(for: role))
                 }
             }
-            aiButton
-        }
-    }
-
-    @ViewBuilder private var aiButton: some View {
-        let engine = model.settings.analysisEngine
-        if engine != .rulesOnly {
-            HStack {
-                Button {
-                    runAI()
-                } label: {
-                    Label(aiResult == nil ? "Improve with AI" : "Re-run AI", systemImage: "sparkles")
-                }
-                .disabled(aiTask != nil || text.isEmpty)
-                Text(engine == .onDevice ? "On-device · private · free" : model.settings.openRouterChatModel)
-                    .font(.caption).foregroundStyle(.secondary)
-                if aiResult != nil {
-                    Spacer()
-                    Button("Use Rules Result") { aiResult = nil }.controlSize(.small)
+            if r.uncertainBlockCount > 0 {
+                HStack {
+                    Text("Not quite right? A chatbot can tidy the script up first.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    promptButton.controlSize(.small)
                 }
             }
         }
@@ -211,7 +220,7 @@ struct ImportView: View {
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
-            .disabled((shown?.blocks.isEmpty ?? true) || creating)
+            .disabled((result?.blocks.isEmpty ?? true) || creating)
         }
         .padding(16)
     }
@@ -261,10 +270,6 @@ struct ImportView: View {
 
     private func scheduleParse() {
         parseTask?.cancel()
-        // The text changed: an AI pass over the old text no longer applies.
-        aiTask?.cancel()
-        aiTask = nil
-        aiResult = nil
         let snapshot = text
         parseTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
@@ -285,38 +290,8 @@ struct ImportView: View {
         ScriptParser().parse(text)
     }
 
-    private func runAI() {
-        guard let result else { return }
-        let client: any LLMClient
-        do {
-            client = try model.analysisClient()
-        } catch {
-            self.error = error.localizedDescription
-            return
-        }
-        error = nil
-        status = "Analysing with \(client.name)…"
-        progress = 0
-        // The text the result was parsed from, so line numbers and labels line up.
-        let raw = resultSource
-        aiTask = Task {
-            defer { aiTask = nil; status = nil; progress = nil }
-            do {
-                let refinement = try await ScriptAnalyzer.refine(raw: raw, fallback: result, client: client) { p in
-                    Task { @MainActor in progress = p }
-                }
-                guard !Task.isCancelled, resultSource == raw else { return }
-                aiResult = refinement.result
-                error = refinement.summary
-            } catch is CancellationError {
-            } catch {
-                self.error = "AI analysis failed: \(error.localizedDescription) The built-in result is still available."
-            }
-        }
-    }
-
     private func create() {
-        guard let shown else { return }
+        guard let shown = result else { return }
         creating = true
         Task {
             await model.createScript(from: shown, title: title, author: author, source: resultSource)
@@ -385,6 +360,6 @@ private struct ConfidenceBadge: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(color)
         }
-        .help("How confident Line Learner is about the structure: \(Int(confidence * 100))%")
+        .help("How confident Greenroom is about the structure: \(Int(confidence * 100))%")
     }
 }

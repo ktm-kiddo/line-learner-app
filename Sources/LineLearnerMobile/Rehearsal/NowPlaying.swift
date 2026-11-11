@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import Foundation
 import MediaPlayer
 import Observation
@@ -78,7 +79,7 @@ final class NowPlaying {
         }
         var details: [String: Any] = [
             MPMediaItemPropertyTitle: script.title,
-            MPMediaItemPropertyArtist: speakerName(engine.speaker, in: script) ?? "Line Learner",
+            MPMediaItemPropertyArtist: speakerName(engine.speaker, in: script) ?? "Greenroom",
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
@@ -100,3 +101,4 @@ final class NowPlaying {
 
     private var engine: RehearsalEngine { model.engine }
 }
+#endif

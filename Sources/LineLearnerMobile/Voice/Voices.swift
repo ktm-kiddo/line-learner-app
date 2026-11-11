@@ -108,6 +108,9 @@ final class Voices {
     /// high-quality stretched copy (made once, then reused), as on the Mac.
     func playable(_ url: URL, rate: Double) async throws -> URL {
         guard abs(rate - 1) > 0.01 else { return url }
+        #if os(watchOS)
+        return url
+        #else
         let name = url.deletingPathExtension().lastPathComponent + String(format: "@%.2f.caf", rate)
         let target = speedDirectory.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: target.path) { return target }
@@ -119,6 +122,7 @@ final class Voices {
         stretching[name] = task
         defer { stretching[name] = nil }
         return try await task.value
+        #endif
     }
 
     /// Gets upcoming lines ready (this phone's voices, sped-up copies) without blocking.

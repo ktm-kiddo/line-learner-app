@@ -235,8 +235,8 @@ private struct SpeedMenu: View {
                 }
             }
             .pickerStyle(.inline)
-            Picker("Pacing", selection: Binding(get: { Pacing.current(settings) }, set: { $0?.apply(to: settings) })) {
-                ForEach(Pacing.allCases) { Text($0.title).tag(Optional($0)) }
+            Picker("Pacing", selection: $settings.pacing) {
+                ForEach(Pacing.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)
         } label: {
@@ -283,43 +283,37 @@ private struct OptionsButton: View {
     @State private var showing = false
     var body: some View {
         CircleButton(systemImage: "slider.horizontal.3", help: "Rehearsal options") { showing.toggle() }
-            .popover(isPresented: $showing, arrowEdge: .top) { RehearsalOptionsView().frame(width: 320) }
+            .popover(isPresented: $showing, arrowEdge: .top) { RehearsalOptionsView().frame(width: 340) }
     }
 }
 
+/// What changes from one run to the next. Everything you set once is in Settings.
 struct RehearsalOptionsView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var settings = model.settings
         @Bindable var engine = model.engine
         Form {
-            Section("This session") {
-                Toggle("Cue drill — only the line before mine", isOn: $engine.cueDrill)
-                    .help("Skips everything except your cues. Perform mode.")
-                Toggle("Leave gaps for my lines (Listen)", isOn: $engine.silenceMyLines)
+            Section {
+                Toggle(isOn: $engine.cueDrill) {
+                    Text("Cue drill")
+                    Text("In Perform, hear only the end of the line before each of yours.")
+                }
+                Toggle(isOn: $engine.silenceMyLines) {
+                    Text("Leave gaps for my lines")
+                    Text("In Listen, your lines are silent so you can say them along.")
+                }
             }
-            Section("Reading") {
+            Section {
                 Toggle("Read stage directions", isOn: $settings.readStageDirections)
-                Toggle("Read scene headings", isOn: $settings.readSceneHeadings)
-                Toggle("Follow along (auto-scroll)", isOn: $settings.autoScroll)
-            }
-            Section("Perform") {
-                LabeledContent("Wait after I stop") {
-                    Slider(value: $settings.silenceTimeout, in: 0.6...3, step: 0.1)
-                    Text(String(format: "%.1fs", settings.silenceTimeout)).monospacedDigit().frame(width: 36)
+                    .onChange(of: settings.readStageDirections) { model.engine.replan() }
+                Picker("When I get a line wrong", selection: $settings.mistakeHelp) {
+                    ForEach(MistakeHelp.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Replay my line when I get it wrong", isOn: $settings.teachAfterMistake)
-                if settings.teachAfterMistake {
-                    Toggle("Then have me say it again", isOn: $settings.sayAgainAfterReplay)
-                        .padding(.leading, 16)
-                }
-                Toggle("Strict: retry until ≥ \(Int(settings.strictThreshold * 100))%", isOn: $settings.strictMode)
             }
-            SettingsLink { Text("More Settings…") }
+            SettingsLink { Text("All Settings…") }
         }
         .formStyle(.grouped)
-        .onChange(of: settings.readStageDirections) { model.engine.replan() }
-        .onChange(of: settings.readSceneHeadings) { model.engine.replan() }
     }
 }
 

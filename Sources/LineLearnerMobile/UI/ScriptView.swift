@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import LineLearnerCore
 
@@ -32,12 +33,19 @@ struct ScriptView: View {
                         Button { sheet = .settings } label: { Label("Settings", systemImage: "slider.horizontal.3") }
                     }
                 }
+                #if targetEnvironment(simulator)
+                // Testing in the Simulator: `SIMCTL_CHILD_LL_SHEET=settings` opens that sheet with the script.
+                .task { sheet = ProcessInfo.processInfo.environment["LL_SHEET"].flatMap(Sheet.init) }
+                #endif
                 .sheet(item: $sheet) { sheet in
-                    switch sheet {
-                    case .scenes: ScenesSheet(script: script)
-                    case .cast: CastSheet(scriptID: script.id)
-                    case .settings: SettingsSheet()
+                    Group {
+                        switch sheet {
+                        case .scenes: ScenesSheet(script: script)
+                        case .cast: CastSheet(scriptID: script.id)
+                        case .settings: SettingsSheet()
+                        }
                     }
+                    .themed(model.theme)
                 }
         } else {
             ContentUnavailableView("Script Not Found", systemImage: "questionmark.folder")
@@ -64,12 +72,13 @@ struct ScriptView: View {
                     .padding(.bottom, 32)
                     .background(coasting.probe)
                 }
+                .pageBackground(model.theme)
                 .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
                     visibleBlocks = Set(ids)
                     firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
                 }
                 .onChange(of: engine.currentBlockID) { _, id in
-                    guard model.settings.autoScroll, let id, engine.scriptID == script.id else { return }
+                    guard let id, engine.scriptID == script.id else { return }
                     withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
                 }
                 .task {
@@ -242,3 +251,4 @@ final class CoastingStopper {
     func stop() {}
     #endif
 }
+#endif

@@ -57,12 +57,10 @@ nonisolated protocol SpeechProvider: Sendable {
     /// models). When they don't, they're left out of the cache key: editing a casting note or a
     /// parenthetical then doesn't re-render (and re-charge) lines that would sound the same.
     func usesInstructions(for request: SpeechRequest) -> Bool
-    /// Whether this provider is configured (e.g. has an API key, or its model is downloaded).
+    /// Whether this provider is set up (signed in, or its model is downloaded).
     var isReady: Bool { get }
-    /// The menu item that gets it ready ("Download Kokoro…", "Add OpenAI Key…").
+    /// The menu item that gets it ready ("Download Kokoro…", "Sign In to OpenRouter…").
     var setupLabel: String { get }
-    /// Its setup lives in Settings → Local Voices (a download) rather than Keys.
-    var isLocalModel: Bool { get }
     var supportsPitch: Bool { get }
     func voices() async throws -> [VoiceInfo]
     func synthesize(_ request: SpeechRequest, to url: URL) async throws
@@ -70,8 +68,7 @@ nonisolated protocol SpeechProvider: Sendable {
 
 nonisolated extension SpeechProvider {
     var supportsPitch: Bool { false }
-    var setupLabel: String { "Add \(displayName) Key…" }
-    var isLocalModel: Bool { false }
+    var setupLabel: String { "Set Up \(displayName)…" }
     func fileExtension(for request: SpeechRequest) -> String { fileExtension }
     func usesInstructions(for request: SpeechRequest) -> Bool { false }
 }

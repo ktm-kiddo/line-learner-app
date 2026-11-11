@@ -27,6 +27,23 @@ enum SnapshotRunner {
             defer { try? FileManager.default.removeItem(at: library) }
             let model = AppModel(storeDirectory: library)
 
+            print("Sign-in")
+            // The browser's part is played by a request from here, and the code goes nowhere.
+            if let callback = try? LoopbackCallback(), let port = try? await callback.start() {
+                _ = try? await URLSession.shared.data(from: URL(string: "http://localhost:\(port)/favicon.ico")!)
+                let page = try? await URLSession.shared.data(from: URL(string: "http://localhost:\(port)\(LoopbackCallback.path)?code=abc&state=xyz")!)
+                let query = try? await callback.query()
+                check(query == ["code": "abc", "state": "xyz"], "the browser's return to this Mac is heard, past a favicon request")
+                check(page.map { String(decoding: $0.0, as: UTF8.self).contains("signed in") } == true, "and answered with a page saying so")
+                let closed = try? LoopbackCallback()
+                closed?.stop()
+                let stopped: Bool
+                do { _ = try await closed?.query(); stopped = false } catch { stopped = error is CancellationError }
+                check(stopped, "a cancelled sign-in stops waiting")
+            } else {
+                check(false, "sign-in listener starts")
+            }
+
             print("Voices")
             let voices = await model.voices.loadVoices(AppleSpeechProvider.providerID)
             check(!voices.isEmpty, "\(voices.count) Apple voices; best: \(voices.prefix(3).map(\.name).joined(separator: ", "))")
@@ -153,7 +170,7 @@ enum SnapshotRunner {
                 }
                 var sample = Script(title: "t", characters: sampleRoles())
                 sample.blocks = []
-                let cast = VoiceCasting.cast(script: sample, voices: orVoices, providerID: OpenAICompatibleSpeechProvider.openRouterID, model: OpenRouterSpeechCatalog.defaultModel, supportsPitch: false)
+                let cast = VoiceCasting.cast(script: sample, voices: orVoices, providerID: OpenRouterProvider.providerID, model: OpenRouterSpeechCatalog.defaultModel, supportsPitch: false)
                 check(Set(cast.voices.values.map(\.voiceID)).count == cast.voices.count, "casting 6 roles gives 6 distinct voices: \(cast.voices.values.map(\.displayName).sorted().joined(separator: ", "))")
             } catch {
                 check(false, "catalog failed: \(error.localizedDescription)")
@@ -184,7 +201,7 @@ enum SnapshotRunner {
 
                 // Cloud voices keep one render at any speed; the speed is applied afterwards.
                 var cloud = request
-                cloud.voice = VoiceSelection(providerID: OpenAICompatibleSpeechProvider.openRouterID, voiceID: "Kore", displayName: "Kore", rate: 1)
+                cloud.voice = VoiceSelection(providerID: OpenRouterProvider.providerID, voiceID: "Kore", displayName: "Kore", rate: 1)
                 var faster = cloud
                 faster.voice.rate = 1.5
                 check(cloud.cacheKey == faster.cacheKey && faster.playbackRate == 1.5, "cloud voice speed doesn't change the cache key")
@@ -462,7 +479,6 @@ enum SnapshotRunner {
             print("Speech")
             let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
             check(recognizer?.supportsOnDeviceRecognition == true, "on-device recognition available")
-            print("    Apple Intelligence: \(OnDeviceClient.availability.reason)")
 
             checks.finish()
         }
@@ -538,45 +554,6 @@ enum SnapshotRunner {
         model.engine.mode = .listen
     }
 
-    /// `LineLearner --aitest <file>`: runs the rule parser and the on-device AI pass on a file and
-    /// prints the raw model replies, errors and resulting blocks.
-    static func aiTest(path: String) {
-        Headless.run {
-            let raw = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
-            let rules = ScriptParser().parse(raw)
-            print("── Rules (\(rules.format.rawValue), \(Int(rules.confidence * 100))%)")
-            dump(rules)
-            let client = OnDeviceClient()
-            print("── On-device: \(OnDeviceClient.availability.reason)")
-            let chunks = AIAnalysis.chunks(for: raw, targetLines: client.preferredChunkLines, knownCharacters: rules.characters.map(\.name), guesses: rules.lineGuesses)
-            for (i, chunk) in chunks.enumerated() {
-                do {
-                    let reply = try await client.complete(system: AIAnalysis.systemPrompt, user: chunk.prompt)
-                    print("chunk \(i) reply:\n\(reply.prefix(1200))")
-                } catch {
-                    print("chunk \(i) ERROR: \(error)")
-                }
-            }
-            do {
-                let refined = try await ScriptAnalyzer.refine(raw: raw, fallback: rules, client: client) { _ in }
-                print("── AI result \(refined.summary ?? "(all sections checked)")")
-                dump(refined.result)
-                let changed = zip(rules.blocks, refined.result.blocks).filter { $0.plainText != $1.plainText || $0.kind != $1.kind }.count
-                print("── blocks: rules \(rules.blocks.count), AI \(refined.result.blocks.count), differing \(changed)")
-            } catch {
-                print("── AI refine failed: \(error)")
-            }
-        }
-    }
-
-    private static func dump(_ r: ParseResult) {
-        for b in r.blocks {
-            let who = r.characters.first { $0.id == b.characterID }?.name ?? ""
-            let flag = b.confidence < ScriptParser.reviewThreshold ? " ?" : ""
-            print("  \(b.kind.rawValue.padding(toLength: 12, withPad: " ", startingAt: 0)) \(who.padding(toLength: 11, withPad: " ", startingAt: 0)) \(b.plainText.prefix(60))\(flag)")
-        }
-    }
-
     private static func render(to dir: URL) async {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let library = FileManager.default.temporaryDirectory.appendingPathComponent("linelearner-snapshot-\(UUID().uuidString)")
@@ -642,7 +619,7 @@ enum SnapshotRunner {
                              ("failed", .failed("The download server answered 503."), .installing(part: "Breeze speech engine"))] {
             model.localModels.show(k, for: kokoro)
             model.localModels.show(b, for: breeze)
-            await snap(LocalVoicesSettings(), model: model, size: CGSize(width: 600, height: 1100), name: "local-voices-\(name)", in: dir)
+            await snap(VoiceSettings(), model: model, size: CGSize(width: 600, height: 1100), name: "local-voices-\(name)", in: dir)
         }
         model.localModels.show(before.0, for: kokoro)
         model.localModels.show(before.1, for: breeze)

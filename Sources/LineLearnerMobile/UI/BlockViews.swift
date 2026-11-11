@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import LineLearnerCore
 
@@ -33,7 +34,7 @@ struct BlockView: View {
                 .padding(.bottom, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18)
-                .background(context.isCurrent ? Color.accentColor.opacity(0.14) : .clear)
+                .background(context.isCurrent ? AnyShapeStyle(.tint.opacity(0.14)) : AnyShapeStyle(.clear))
         case .transition:
             Text(block.plainText.uppercased())
                 .font(.system(size: 12 * context.scale, weight: .semibold))
@@ -42,7 +43,7 @@ struct BlockView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 6)
-                .background(context.isCurrent ? Color.accentColor.opacity(0.14) : .clear)
+                .background(context.isCurrent ? AnyShapeStyle(.tint.opacity(0.14)) : AnyShapeStyle(.clear))
         case .direction:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if StageBusiness.isTiming(block.plainText) {
@@ -297,3 +298,4 @@ struct WordFlow: Layout {
         return rows
     }
 }
+#endif

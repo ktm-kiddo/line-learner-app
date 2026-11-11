@@ -1,13 +1,13 @@
 #!/bin/zsh
-# Builds "Line Learner.app": release binary + Info.plist (microphone & speech permissions,
-# document types) + icon, ad-hoc signed. Output: build/Line Learner.app
+# Builds "Greenroom.app": release binary + Info.plist (microphone & speech permissions,
+# document types) + icon, ad-hoc signed. Output: build/Greenroom.app
 set -e
 cd "$(dirname "$0")/.."
 CONFIG=${1:-release}
 ./scripts/build.sh -c "$CONFIG"
 BIN="$(./scripts/build.sh -c "$CONFIG" --show-bin-path)/LineLearner"
 
-APP="build/Line Learner.app"
+APP="build/Greenroom.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/LineLearner"
@@ -27,8 +27,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Line Learner</string>
-  <key>CFBundleDisplayName</key><string>Line Learner</string>
+  <key>CFBundleName</key><string>Greenroom</string>
+  <key>CFBundleDisplayName</key><string>Greenroom</string>
   <key>CFBundleIdentifier</key><string>org.linelearner.LineLearner</string>
   <key>CFBundleExecutable</key><string>LineLearner</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -39,19 +39,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Line Learner listens while you say your lines so it knows when you've finished and how accurately you said them.</string>
+  <string>Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Your speech is transcribed on this Mac to follow along with your lines and give you feedback.</string>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>Line Learner Script</string>
+      <key>CFBundleTypeName</key><string>Greenroom Script</string>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
       <key>LSItemContentTypes</key><array><string>org.linelearner.script</string></array>
     </dict>
     <dict>
-      <key>CFBundleTypeName</key><string>Line Learner Script with Audio</string>
+      <key>CFBundleTypeName</key><string>Greenroom Script with Audio</string>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
       <key>LSItemContentTypes</key><array><string>org.linelearner.package</string></array>
@@ -67,13 +67,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <array>
     <dict>
       <key>UTTypeIdentifier</key><string>org.linelearner.script</string>
-      <key>UTTypeDescription</key><string>Line Learner Script</string>
+      <key>UTTypeDescription</key><string>Greenroom Script</string>
       <key>UTTypeConformsTo</key><array><string>public.json</string></array>
       <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>linelearner</string></array></dict>
     </dict>
     <dict>
       <key>UTTypeIdentifier</key><string>org.linelearner.package</string>
-      <key>UTTypeDescription</key><string>Line Learner Script with Audio</string>
+      <key>UTTypeDescription</key><string>Greenroom Script with Audio</string>
       <key>UTTypeConformsTo</key><array><string>public.zip-archive</string></array>
       <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>linelearnerpack</string></array></dict>
     </dict>

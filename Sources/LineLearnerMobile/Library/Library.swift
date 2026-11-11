@@ -123,6 +123,43 @@ final class Library {
         audioVersion += 1
     }
 
+    // MARK: On Apple Watch
+
+    /// Takes the scripts as they now are, from the watch's own store (which keeps their files:
+    /// see `LocalRehearsal`), and forgets the audio of any that have gone.
+    func adopt(_ scripts: [Script]) {
+        let gone = Set(self.scripts.map(\.id)).subtracting(scripts.map(\.id))
+        self.scripts = scripts
+        guard !gone.isEmpty else { return }
+        for id in gone {
+            lookups[id] = nil
+            try? FileManager.default.removeItem(at: indexURL(id))
+        }
+        removeUnusedAudio()
+    }
+
+    /// Adds clips to a script's audio, a few lines' worth at a time: the files (under their
+    /// content-hash names only) and which line each is for.
+    func addClips(_ files: [(name: String, data: Data)], for entries: [ClipIndex.Entry], to scriptID: UUID) {
+        for file in files where file.name.wholeMatch(of: #/[0-9a-f]{40}\.(caf|mp3|m4a|aiff|wav)/#) != nil {
+            try? file.data.write(to: audioDirectory.appendingPathComponent(file.name), options: .atomic)
+        }
+        var index = (try? Data(contentsOf: indexURL(scriptID))).flatMap { try? Self.decoder.decode(ClipIndex.self, from: $0) } ?? ClipIndex()
+        let replaced = Set(entries.map { [$0.speaker, $0.text, $0.direction ?? ""] })
+        index.entries.removeAll { replaced.contains([$0.speaker, $0.text, $0.direction ?? ""]) }
+        index.entries += entries
+        try? Self.encoder.encode(index).write(to: indexURL(scriptID), options: .atomic)
+        lookups[scriptID] = nil
+        audioVersion += 1
+    }
+
+    /// Forgets a script's audio, and deletes the clips nothing else uses.
+    func removeAudio(for scriptID: UUID) {
+        lookups[scriptID] = nil
+        try? FileManager.default.removeItem(at: indexURL(scriptID))
+        removeUnusedAudio()
+    }
+
     // MARK: Importing
 
     struct ImportResult {

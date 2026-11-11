@@ -6,7 +6,7 @@ import LineLearnerCore
 /// `LineLearner --voicetest [model-substring]`: renders real lines with every OpenRouter speech
 /// model through the app's own pipeline (catalog → request → format handling → cache → player),
 /// then checks each clip: it opens, isn't silent, has a plausible length, plays, and — with
-/// on-device speech recognition — actually says the words. Uses the saved OpenRouter key; costs
+/// on-device speech recognition — actually says the words. Uses the OpenRouter sign-in; costs
 /// a few cents. Prints a report and exits.
 enum VoiceTest {
     static let line = "I told you already, I'm not going back in there. Not tonight."
@@ -37,7 +37,7 @@ enum VoiceTest {
         Headless.run {
             let settings = AppSettings()
             let voices = VoiceService(settings: settings)
-            guard !(APIKeys.get(.openRouter) ?? "").isEmpty else { print("No OpenRouter key saved."); exit(1) }
+            guard OpenRouterKey.get() != nil else { print("Not signed in to OpenRouter."); exit(1) }
             let canTranscribe = SpeechTranscriber.isAvailable
 
             let models = (try? await OpenRouterSpeechCatalog.models()) ?? []
@@ -106,7 +106,7 @@ enum VoiceTest {
         let spoken = SpeechText.forVoice(text)
         let request = SpeechRequest(
             text: spoken,
-            voice: VoiceSelection(providerID: OpenAICompatibleSpeechProvider.openRouterID, voiceID: voice.id, displayName: voice.name, model: model.id),
+            voice: VoiceSelection(providerID: OpenRouterProvider.providerID, voiceID: voice.id, displayName: voice.name, model: model.id),
             direction: nil, persona: nil)
         let start = Date()
         let url: URL

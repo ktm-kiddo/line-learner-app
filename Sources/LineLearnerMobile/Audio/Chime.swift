@@ -1,21 +1,23 @@
 import AVFoundation
 import Foundation
 
-/// Short UI sounds: a soft cue that it's your turn, a gentle "got it", a low "try again".
+/// Short UI sounds: a soft cue that it's your turn, a gentle "got it".
 ///
 /// The Mac plays its named system sounds; iOS has none an app may play at media volume, so these
 /// are tiny tones made here, played through the rehearsal's audio session.
 enum Chime {
     static func yourTurn() { play(yourTurnSound) }
     static func lineComplete() { play(completeSound) }
-    static func tryAgain() { play(tryAgainSound) }
 
     private static let yourTurnSound = tone([1046.5], length: 0.18, volume: 0.35)
     private static let completeSound = tone([784, 1174.7], length: 0.11, volume: 0.3)
-    private static let tryAgainSound = tone([392, 311.1], length: 0.16, volume: 0.35)
     private static var player: AVAudioPlayer?
 
+    /// Silences them (self-test only).
+    static var muted = false
+
     private static func play(_ sound: Data) {
+        guard !muted else { return }
         player = try? AVAudioPlayer(data: sound)
         player?.play()
     }

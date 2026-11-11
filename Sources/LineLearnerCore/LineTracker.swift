@@ -90,6 +90,9 @@ public struct LineTracker: Sendable {
 /// Reaching the last words ends the line straight away. Going quiet near the end ends it after
 /// the silence timeout. Going quiet in the middle doesn't: that's an actor thinking, so they get
 /// time, then a prompt, and the line only ends if they stay silent well after that.
+///
+/// Where words can't be recognised (Apple Watch), how long they've spoken stands in for how far
+/// through they are.
 public struct LineEnding: Sendable {
     public enum Decision: Sendable {
         /// Keep listening.
@@ -118,6 +121,10 @@ public struct LineEnding: Sendable {
         public var idle = 0.0
         /// Prompts given since the actor last got further.
         public var prompts = 0
+        /// Without recognition: seconds of voice heard this turn, and about how many it takes to
+        /// say the line (0: not known).
+        public var voiced = 0.0
+        public var expected = 0.0
 
         public init(result: LineMatcher.Result) {
             self.result = result
@@ -137,9 +144,20 @@ public struct LineEnding: Sendable {
     /// The pause after the last word that confirms the line is over.
     static let endPause = 0.45
 
+    /// About how many seconds of voice a line of `words` words takes: actors run near three words
+    /// a second, a quarter of it the gaps between them.
+    public static func voicedSeconds(forWords words: Int) -> Double {
+        Double(words) / 4
+    }
+
     public func decide(_ now: Moment) -> Decision {
         guard now.recognising else {
-            return now.heardSpeech && now.silence > silenceTimeout ? .stopped : .listen
+            guard now.heardSpeech else { return .listen }
+            // Only the sound of a voice to go on. A pause ends the line once they've spoken for
+            // about as long as it takes to say; before that it's a breath, a cough or an actor
+            // thinking, and they get longer.
+            let saidEnough = now.expected <= 0 || now.voiced >= 0.6 * now.expected
+            return now.silence > (saidEnough ? silenceTimeout : max(silenceTimeout * 3, 4)) ? .stopped : .listen
         }
         // Background noise can hold the sound level up, so no new words for a while is a pause too;
         // and a word that has only just arrived means they were speaking a moment ago.
@@ -152,7 +170,9 @@ public struct LineEnding: Sendable {
         if spoke {
             let count = result.words.count
             // All but the last word, or about as many words as the line has: they think they're done.
-            if result.reached >= count - 1 || Double(result.heardCount) >= 0.8 * Double(count) {
+            // (Of a one-word line, that has to be the word itself: a sound alone, a breath or the
+            // room, gets the time any other line would.)
+            if result.reached >= max(1, count - 1) || (result.heardCount > 0 && Double(result.heardCount) >= 0.8 * Double(count)) {
                 return quiet > silenceTimeout ? .stopped : .listen
             }
             if quiet > (promptDelay > 0 ? max(promptDelay * 2, 4) : max(silenceTimeout * 3, 4)) { return .stopped }

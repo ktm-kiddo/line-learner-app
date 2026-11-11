@@ -80,13 +80,13 @@ struct CastInspector: View {
                 }
                 .disabled(casting || !model.voices.provider(castingProvider).isReady)
             }
-            // Voices that aren't set up yet: one click to where they're downloaded or their key goes.
+            // Voices that aren't set up yet: one click to where they're downloaded or signed in to.
             let notReady = model.voices.providers.filter { !$0.isReady }
             if !notReady.isEmpty {
                 Menu("More Voices") {
                     ForEach(notReady, id: \.id) { p in
                         Button(p.setupLabel) {
-                            model.settingsTab = SettingsView.setupTab(for: p)
+                            model.settingsTab = SettingsView.voicesTab
                             openSettings()
                         }
                     }
@@ -361,7 +361,7 @@ struct VoicePicker: View {
                     Section("More Voices") {
                         ForEach(notReady, id: \.id) { provider in
                             Button(provider.setupLabel) {
-                                model.settingsTab = SettingsView.setupTab(for: provider)
+                                model.settingsTab = SettingsView.voicesTab
                                 openSettings()
                             }
                         }

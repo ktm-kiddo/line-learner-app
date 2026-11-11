@@ -55,7 +55,7 @@ final class SpeechListener {
         if access == .granted || !usesMicrophone { return true }
         guard await Microphone.requestAccess() else {
             recognitionAvailable = false
-            access = .denied("Line Learner needs the microphone to hear your lines. Enable it in System Settings → Privacy & Security → Microphone.")
+            access = .denied("Greenroom needs the microphone to hear your lines. Enable it in System Settings → Privacy & Security → Microphone.")
             return false
         }
         access = .granted

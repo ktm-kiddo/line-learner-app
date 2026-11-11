@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 import LineLearnerCore
 
@@ -130,8 +131,8 @@ struct CastSheet: View {
 
 // MARK: - Settings
 
-/// The settings you reach for while rehearsing; the rest are one level down, under More Options.
-/// Speed, pacing and how much of your line shows live in the rehearsal bar instead.
+/// Everything there is to set, on one page. Speed and how much of your line shows are on the
+/// rehearsal bar, where you change them as you go.
 struct SettingsSheet: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -141,38 +142,66 @@ struct SettingsSheet: View {
         @Bindable var engine = model.engine
         NavigationStack {
             Form {
-                Section {
-                    Toggle("Cue Drill", isOn: $engine.cueDrill)
-                    Toggle("Leave Gaps for My Lines", isOn: $engine.silenceMyLines)
-                } header: {
-                    Text("This Session")
-                } footer: {
-                    Text("Cue drill (Perform) plays only the line before each of yours. Leaving gaps (Listen) gives you time to say your lines along.")
+                // Opened from the library, there's no rehearsal yet.
+                if model.openScriptID != nil {
+                    Section("This Rehearsal") {
+                        Toggle(isOn: $engine.cueDrill) {
+                            Text("Cue Drill")
+                            Text("In Perform, hear only the end of the line before each of yours.")
+                        }
+                        Toggle(isOn: $engine.silenceMyLines) {
+                            Text("Leave Gaps for My Lines")
+                            Text("In Listen, your lines are silent so you can say them along.")
+                        }
+                    }
                 }
                 Section {
-                    Picker("Prompt Me When Stuck", selection: $settings.autoHintDelay) {
-                        Text("Never").tag(0.0)
-                        ForEach([3.0, 5.0, 8.0, 12.0], id: \.self) { Text("After \(Int($0))s").tag($0) }
+                    Picker("Pacing", selection: $settings.pacing) {
+                        ForEach(Pacing.allCases) { Text($0.title).tag($0) }
                     }
-                    Toggle("Replay My Line When I Get It Wrong", isOn: $settings.teachAfterMistake)
-                    if settings.teachAfterMistake {
-                        Toggle("Then Say It Again", isOn: $settings.sayAgainAfterReplay)
-                    }
-                    Toggle("Chimes", isOn: $settings.playChime)
+                    .pickerStyle(.segmented)
                 } header: {
-                    Text("Perform")
+                    Text("Pacing")
                 } footer: {
-                    Text("Say “Line!” while it's your turn for the next few words.")
+                    Text(settings.pacing.summary)
                 }
-                Section("Reading") {
-                    Toggle("Read Stage Directions", isOn: $settings.readStageDirections)
-                    Toggle("Follow Along", isOn: $settings.autoScroll)
-                    LabeledContent("Text Size") {
+                Section("When I Get a Line Wrong") {
+                    Picker("When I Get a Line Wrong", selection: $settings.mistakeHelp) {
+                        ForEach(MistakeHelp.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                Section("Perform") {
+                    Toggle(isOn: $settings.promptWhenStuck) {
+                        Text("Prompt Me When I'm Stuck")
+                        Text("Shows your next few words after a few seconds of silence. Saying “Line!” always does.")
+                    }
+                    Toggle("Chime When It's My Turn", isOn: $settings.playChime)
+                }
+                Section("Read Aloud") {
+                    Toggle("Stage Directions", isOn: $settings.readStageDirections)
+                    Toggle("Scene Headings", isOn: $settings.readSceneHeadings)
+                }
+                Section {
+                    NavigationLink { ThemesView() } label: {
+                        LabeledContent("Theme", value: model.theme.title)
+                    }
+                    NavigationLink { SupporterView() } label: {
+                        LabeledContent("Greenroom Supporter", value: model.supporter.isSupporter ? "Thank you ❤️" : "Apple Watch & themes")
+                    }
+                }
+                Section {
+                    HStack(spacing: 12) {
+                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
                         Slider(value: $settings.textScale, in: 0.8...1.5, step: 0.05)
+                            .accessibilityLabel("Script text size")
+                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
                     }
-                }
-                Section {
-                    NavigationLink("More Options") { MoreSettings() }
+                } header: {
+                    Text("Script Text Size")
+                } footer: {
+                    Text("Voices are made on your Mac, which can run AI voice models an iPhone can't, and come with each script. Any line that arrives without audio is read by this iPhone's built-in voice.")
                 }
             }
             .navigationTitle("Settings")
@@ -181,43 +210,8 @@ struct SettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        // Outside the stack, so they still fire while More Options is open.
         .onChange(of: settings.readStageDirections) { model.engine.replan() }
         .onChange(of: settings.readSceneHeadings) { model.engine.replan() }
-        .onChange(of: settings.cueWords) { model.engine.replan() }
     }
 }
-
-/// The settings you set once.
-private struct MoreSettings: View {
-    @Environment(PhoneModel.self) private var model
-
-    var body: some View {
-        @Bindable var settings = model.settings
-        Form {
-            Section("Perform") {
-                LabeledContent("Wait After I Stop") {
-                    HStack {
-                        Slider(value: $settings.silenceTimeout, in: 0.6...3, step: 0.1)
-                        Text(String(format: "%.1fs", settings.silenceTimeout)).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-                Toggle("Strict: Retry Below \(Int(settings.strictThreshold * 100))%", isOn: $settings.strictMode)
-                Stepper("Cue Drill: Last \(settings.cueWords) Words", value: $settings.cueWords, in: 2...20)
-            }
-            Section("Reading") {
-                Toggle("Read Scene Headings", isOn: $settings.readSceneHeadings)
-            }
-            Section {
-                Toggle("Even Out Voice Volumes", isOn: $settings.levelVoices)
-                Toggle("Trim Silence Around Lines", isOn: $settings.trimSilence)
-            } header: {
-                Text("Voices")
-            } footer: {
-                Text("Lines arrive with the voices cast on your Mac. Any that didn't come with audio are read by this iPhone's own voices; for better ones, download Enhanced or Premium voices in Settings → Accessibility → Read & Speak → Voices.")
-            }
-        }
-        .navigationTitle("More Options")
-        .inlineTitle()
-    }
-}
+#endif

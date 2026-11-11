@@ -120,7 +120,7 @@ struct DialogueView: View {
         if context.showConfidence, block.confidence < ScriptParser.reviewThreshold {
             Image(systemName: "questionmark.circle.fill")
                 .foregroundStyle(Theme.warning)
-                .help("Line Learner isn't sure about this block. Right-click to fix its type or speaker.")
+                .help("Greenroom isn't sure about this block. Right-click to fix its type or speaker.")
         }
     }
 

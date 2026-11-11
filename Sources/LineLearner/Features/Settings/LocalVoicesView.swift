@@ -1,24 +1,213 @@
+import AppKit
 import SwiftUI
 import LineLearnerCore
 
-/// Settings → Local Voices: AI voice models that download once and then run on this Mac.
-struct LocalVoicesSettings: View {
+/// Settings → Voices: which voices new scripts get, the AI voices that download once and then
+/// run on this Mac, and where Apple's and the cloud's come from.
+struct VoiceSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                NewScriptVoices()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Local Voices").font(.title2.bold())
-                    Text("AI voices that download once and then run entirely on this Mac: free, private, and working offline.")
+                    Text("Voices to Download").font(.title3.bold())
+                    Text("AI voices that run entirely on this Mac: free, private, and working offline. An iPhone or Apple Watch can't run them, but plays them: share a script with its audio and the voices go with it.")
                         .foregroundStyle(.secondary)
                 }
+                .padding(.top, 4)
                 ForEach(LocalModelCatalog.all) { local in
                     LocalModelCard(local: local)
                 }
+                Text("More Voices").font(.title3.bold())
+                    .padding(.top, 4)
+                AppleVoicesCard()
+                CloudVoicesCard()
             }
             .padding(20)
         }
+    }
+}
+
+/// A rounded panel, as the voice models' cards are.
+private struct SettingsCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.quaternary))
+    }
+}
+
+/// The one choice most people make here: whose voices a new script is cast with.
+private struct NewScriptVoices: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var s = model.settings
+        let chosen = model.voices.provider(s.defaultProviderID)
+        SettingsCard {
+            Picker(selection: $s.defaultProviderID) {
+                ForEach(model.voices.providers.filter(\.isReady), id: \.id) { p in Text(p.displayName).tag(p.id) }
+                // A default that's no longer set up (a model deleted, signed out) stays visible.
+                if !chosen.isReady { Text(chosen.displayName).tag(chosen.id) }
+            } label: {
+                Text("Cast new scripts with").font(.headline)
+            }
+            if chosen.isReady {
+                Text("Scripts you already have keep their voices. Change any character's voice in the script's Cast panel.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    Label("\(chosen.displayName) isn't set up yet, so new scripts get Apple voices.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(Theme.warning)
+                    Spacer()
+                }
+            }
+        }
+    }
+}
+
+/// Apple's voices need nothing set up; better ones are added in System Settings.
+private struct AppleVoicesCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let siri = (model.voices.voiceCatalog[AppleSpeechProvider.providerID] ?? []).filter { AppleSpeechProvider.isSiriVoice($0.id) }
+            .map { $0.name.replacingOccurrences(of: "Siri · ", with: "") }
+        SettingsCard {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Apple Voices").font(.headline)
+                    Text("Built in, free and offline. "
+                         + (siri.isEmpty ? "Siri and Premium voices you add in System Settings show up here by themselves."
+                                         : "On this Mac: Siri \(siri.formatted(.list(type: .and))). Add more in System Settings."))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button("Get More…") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent")!)
+                }
+            }
+        }
+        .task { await reload() }
+        // Back from System Settings, perhaps with a new voice.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await reload() }
+        }
+    }
+
+    private func reload() async {
+        _ = await SiriAssistantVoices.downloaded(refresh: true)
+        await model.voices.loadVoices(AppleSpeechProvider.providerID, force: true)
+    }
+}
+
+/// Cloud voices: one sign-in in the browser, then a choice of whose voices to use.
+private struct CloudVoicesCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let account = model.openRouter
+        SettingsCard {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("Cloud Voices").font(.headline)
+                        if account.isSignedIn { Chip(text: "Signed In", color: Theme.go) }
+                    }
+                    Text(account.isSignedIn ? spending(account.spent)
+                         : "The most lifelike voices, from ElevenLabs, Google and others, made online in seconds. Sign in with a free [OpenRouter](https://openrouter.ai) account; you pay OpenRouter only for what you use, and a few voices are free.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if account.isSignedIn {
+                    Button("Add Credit…") { NSWorkspace.shared.open(OpenRouterAccount.creditsPage) }
+                } else if account.isSigningIn {
+                    Button("Cancel") { account.cancel() }
+                } else {
+                    Button("Sign In…") { account.signIn() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+            if account.isSigningIn {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Finish signing in in your browser, then come back here.").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let problem = account.problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(Theme.warning)
+            }
+            if account.isSignedIn {
+                Divider()
+                OpenRouterVoiceModel()
+                HStack {
+                    Text("Lines are sent to OpenRouter to be spoken. Each is paid for once, then kept on this Mac.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Sign Out") { account.signOut() }
+                }
+            }
+        }
+        .task(id: account.isSignedIn) {
+            guard account.isSignedIn else { return }
+            await account.refreshSpending()
+            await model.voices.loadVoices(OpenRouterProvider.providerID, force: true)
+        }
+    }
+
+    private func spending(_ spent: Double?) -> String {
+        guard let spent else { return "Using your OpenRouter account." }
+        return "Using your OpenRouter account. Spent from this Mac so far: \(spent.formatted(.currency(code: "USD")))."
+    }
+}
+
+/// Whose cloud voices to use, from OpenRouter's live list, with what each costs.
+private struct OpenRouterVoiceModel: View {
+    @Environment(AppModel.self) private var model
+    @State private var loadError: String?
+
+    var body: some View {
+        @Bindable var s = model.settings
+        let models = model.voices.openRouterModels.sorted { a, b in
+            (a.id == OpenRouterSpeechCatalog.defaultModel ? 0 : 1, a.name ?? a.id) < (b.id == OpenRouterSpeechCatalog.defaultModel ? 0 : 1, b.name ?? b.id)
+        }
+        Picker(selection: $s.openRouterTTSModel) {
+            ForEach(models) { m in
+                Text(label(for: m)).tag(m.id)
+            }
+            if !models.contains(where: { $0.id == s.openRouterTTSModel }) { Text(s.openRouterTTSModel).tag(s.openRouterTTSModel) }
+        } label: {
+            Text("Voices from")
+            if let loadError { Text(loadError) }
+        }
+        .task {
+            await model.voices.loadOpenRouterModels()
+            if model.voices.openRouterModels.isEmpty { loadError = "Couldn't load the list from OpenRouter. Check your connection." }
+        }
+        .onChange(of: s.openRouterTTSModel) {
+            Task { await model.voices.loadVoices(OpenRouterProvider.providerID, force: true) }
+        }
+    }
+
+    /// "ElevenLabs: Eleven v3 — about $8 a play".
+    private func label(for m: OpenRouterSpeechCatalog.Model) -> String {
+        let recommended = m.id == OpenRouterSpeechCatalog.defaultModel ? " (Recommended)" : ""
+        return "\(m.name ?? m.id)\(recommended) — \(price(m))"
+    }
+
+    /// What a full-length play costs, which means more to an actor than a price per million characters.
+    private func price(_ m: OpenRouterSpeechCatalog.Model) -> String {
+        if m.isFree { return "free" }
+        guard let perMillion = m.dollarsPerMillionCharacters else { return "see openrouter.ai" }
+        let play = perMillion * Double(OpenRouterSpeechCatalog.charactersInAPlay) / 1_000_000
+        return play < 1 ? "under $1 a play" : String(format: "about $%.0f a play", play)
     }
 }
 
@@ -127,15 +316,7 @@ private struct LocalModelCard: View {
                 Text("Checking and unpacking \(part)…").font(.caption).foregroundStyle(.secondary)
             }
         case .installed:
-            let inUse = model.settings.defaultProviderID == local.providerID
-            HStack {
-                Label("\(installedSize(state)) on this Mac", systemImage: "internaldrive").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Toggle("Use for new scripts", isOn: Binding(
-                    get: { inUse },
-                    set: { model.settings.defaultProviderID = $0 ? local.providerID : AppleSpeechProvider.providerID }))
-                    .toggleStyle(.switch).controlSize(.small)
-            }
+            Label("\(installedSize(state)) on this Mac", systemImage: "internaldrive").font(.caption).foregroundStyle(.secondary)
         case let .failed(message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.callout).foregroundStyle(Theme.warning)

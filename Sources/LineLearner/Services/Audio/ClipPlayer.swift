@@ -216,5 +216,4 @@ final class ClipPlayer {
 enum Chime {
     static func yourTurn() { NSSound(named: "Tink")?.play() }
     static func lineComplete() { NSSound(named: "Pop")?.play() }
-    static func tryAgain() { NSSound(named: "Funk")?.play() }
 }
