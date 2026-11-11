@@ -153,6 +153,27 @@ enum SnapshotRunner {
                 }
             }
 
+            print("What a cloud voice is sent")
+            do {
+                let cloud = OpenRouterProvider(apiKey: nil, model: "google/gemini-3.1-flash-tts-preview")
+                func request(_ text: String, _ direction: String?, _ persona: String?, model: String? = nil) -> SpeechRequest {
+                    SpeechRequest(text: text, voice: VoiceSelection(providerID: OpenRouterProvider.providerID, voiceID: "Kore", displayName: "Kore", model: model),
+                                  direction: direction, persona: persona)
+                }
+                let directed = cloud.body(for: request("Get <out>.", "to MARTHA, whispering; beat", "a gruff old sea captain"), text: "Get <out>.")
+                check(directed["model"] as? String == OpenRouterSpeechCatalog.defaultModel, "the 3.1 preview renders with its successor: \(directed["model"] ?? "")")
+                check(directed["input"] as? String == "Get out.", "the line goes alone, as written: “\(directed["input"] ?? "")”")
+                check(directed["instructions"] as? String == "whispering", "its direction goes apart, without the staging: “\(directed["instructions"] ?? "")”")
+                let plain = cloud.body(for: request("Get out.", "beat", "a gruff old sea captain"), text: "Get out.")
+                check(plain["instructions"] as? String == "gruff", "an undirected line gets the character's manner: “\(plain["instructions"] ?? "")”")
+                let deaf = cloud.body(for: request("Get out.", "whispering", "gruff", model: "deepgram/aura-2"), text: "Get out.")
+                check(deaf["instructions"] == nil, "nothing but the line goes to a model that would read direction aloud")
+                let a = model.voices.fileURL(for: request("Get out.", "to MARTHA, whispering", "a gruff old sea captain", model: OpenRouterSpeechCatalog.defaultModel))
+                let b = model.voices.fileURL(for: request("Get out.", "whispering; crossing left", "a gruff, tall sea captain", model: "google/gemini-3.1-flash-tts-preview"))
+                let c = model.voices.fileURL(for: request("Get out.", "shouting", "a gruff old sea captain", model: OpenRouterSpeechCatalog.defaultModel))
+                check(a == b && a != c, "clips are cached by what was sent: edits that change nothing audible don't re-render")
+            }
+
             print("OpenRouter catalog (public, no key needed)")
             do {
                 let models = try await OpenRouterSpeechCatalog.models()

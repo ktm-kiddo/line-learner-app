@@ -57,6 +57,8 @@ nonisolated protocol SpeechProvider: Sendable {
     /// models). When they don't, they're left out of the cache key: editing a casting note or a
     /// parenthetical then doesn't re-render (and re-charge) lines that would sound the same.
     func usesInstructions(for request: SpeechRequest) -> Bool
+    /// The request as the audio cache should see it: only what changes the rendered sound.
+    func keyed(_ request: SpeechRequest) -> SpeechRequest
     /// Whether this provider is set up (signed in, or its model is downloaded).
     var isReady: Bool { get }
     /// The menu item that gets it ready ("Download Kokoro…", "Sign In to OpenRouter…").
@@ -71,4 +73,11 @@ nonisolated extension SpeechProvider {
     var setupLabel: String { "Set Up \(displayName)…" }
     func fileExtension(for request: SpeechRequest) -> String { fileExtension }
     func usesInstructions(for request: SpeechRequest) -> Bool { false }
+    func keyed(_ request: SpeechRequest) -> SpeechRequest {
+        guard !usesInstructions(for: request) else { return request }
+        var keyed = request
+        keyed.persona = nil
+        keyed.direction = nil
+        return keyed
+    }
 }

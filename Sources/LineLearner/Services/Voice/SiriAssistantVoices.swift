@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import LineLearnerCore
 
+#if !APP_STORE
 /// Siri's own voices — the six American voices (and British, Irish, Australian, South African ones)
 /// you pick for Siri in System Settings.
 ///
@@ -285,3 +286,35 @@ nonisolated private extension NSObject {
         responds(to: NSSelectorFromString(key)) ? value(forKey: key) : nil
     }
 }
+
+#else
+/// The Mac App Store build (`LL_APP_STORE=1`), where private API isn't allowed: Siri's own voices
+/// aren't offered, and Apple's public voices are used instead. Same shape as the real one.
+nonisolated enum SiriAssistantVoices {
+    static let idPrefix = "siri:"
+
+    static func isSiriAssistantVoice(_ id: String) -> Bool { id.hasPrefix(idPrefix) }
+
+    static var isAvailable: Bool { false }
+
+    struct Voice: Sendable, Hashable {
+        var language: String
+        var name: String
+        var type: Int
+        var gender: Int
+    }
+
+    static func voices() async -> [VoiceInfo] { [] }
+
+    static func downloaded(refresh: Bool = false) async -> [Voice] { [] }
+
+    enum RenderError: LocalizedError {
+        case unavailable
+        var errorDescription: String? { "Siri voices aren't available in this version of Greenroom. Choose another voice." }
+    }
+
+    static func render(_ request: SpeechRequest, to url: URL) async throws {
+        throw RenderError.unavailable
+    }
+}
+#endif

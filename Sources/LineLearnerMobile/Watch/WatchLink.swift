@@ -48,7 +48,21 @@ final class WatchLink: NSObject {
     }
 
     /// The watch app comes with Greenroom Supporter: until it's bought, the watch hears only that.
-    private var isUnlocked: Bool { model.supporter.isSupporter }
+    /// Bought on the watch counts too: this phone's App Store may not have heard yet.
+    private var isUnlocked: Bool { model.supporter.isSupporter || watchSaysSupporter }
+
+    /// Whether the watch's own App Store says Greenroom Supporter was bought.
+    private var watchSaysSupporter = false {
+        didSet {
+            guard watchSaysSupporter != oldValue else { return }
+            #if canImport(WatchConnectivity)
+            sync()
+            sendState(force: true)
+            #endif
+            // And ask this phone's App Store, so the themes here unlock too.
+            if watchSaysSupporter { Task { await model.supporter.refresh() } }
+        }
+    }
 
     /// The manifest of a library, and each script's payload, reusing what's already encoded.
     func manifest(of scripts: [Script]) -> WatchSync.Manifest {
@@ -289,8 +303,10 @@ final class WatchLink: NSObject {
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let have = session.receivedApplicationContext[WatchSync.Key.have] as? [String: String]
+        let supporter = session.receivedApplicationContext[WatchSync.Key.supporter] as? Bool
         Task { @MainActor in
             if let have { self.sent = have }
+            self.watchSaysSupporter = supporter ?? false
             self.sync()
         }
     }
@@ -314,7 +330,11 @@ extension WatchLink: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         guard let have = applicationContext[WatchSync.Key.have] as? [String: String] else { return }
-        Task { @MainActor in self.watchHas(have) }
+        let supporter = applicationContext[WatchSync.Key.supporter] as? Bool
+        Task { @MainActor in
+            self.watchSaysSupporter = supporter ?? false
+            self.watchHas(have)
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {

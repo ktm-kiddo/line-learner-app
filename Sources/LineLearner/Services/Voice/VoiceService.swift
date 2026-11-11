@@ -39,8 +39,7 @@ final class VoiceService {
         case OpenRouterProvider.providerID:
             // Read so a view asking whether it's ready redraws when you sign in or out.
             _ = signInVersion
-            return OpenRouterProvider(apiKey: OpenRouterKey.get(), model: settings.openRouterTTSModel,
-                               sendInstructions: settings.openRouterTTSModel.contains("gpt-4o-mini-tts"))
+            return OpenRouterProvider(apiKey: OpenRouterKey.get(), model: settings.openRouterTTSModel, listeningLocale: settings.recognitionLocale)
         case RecordingProvider.providerID:
             return RecordingProvider()
         case BreezeProvider.providerID:
@@ -67,7 +66,7 @@ final class VoiceService {
     var providers: [any SpeechProvider] { Self.providerIDs.map(provider) }
 
     func model(for providerID: String) -> String? {
-        providerID == OpenRouterProvider.providerID ? settings.openRouterTTSModel : nil
+        providerID == OpenRouterProvider.providerID ? OpenRouterSpeechCatalog.current(settings.openRouterTTSModel) : nil
     }
 
     @discardableResult
@@ -226,11 +225,7 @@ final class VoiceService {
 
     func fileURL(for request: SpeechRequest, legacy: Bool = false) -> URL {
         let provider = provider(request.voice.providerID)
-        var keyed = request
-        if !legacy, !provider.usesInstructions(for: request) {
-            keyed.persona = nil
-            keyed.direction = nil
-        }
+        let keyed = legacy ? request : provider.keyed(request)
         let digest = SHA256.hash(data: Data(keyed.cacheKey.utf8)).hexString
         let directory = request.voice.providerID == RecordingProvider.providerID ? Self.recordingsDirectory : cacheDirectory
         return directory.appendingPathComponent(String(digest.prefix(40)) + "." + provider.fileExtension(for: request))
@@ -258,7 +253,7 @@ final class VoiceService {
     /// Rough cost estimate for cloud voices (USD per million characters, conservative).
     func estimatedCost(characters: Int, providerID: String) -> Double? {
         guard providerID == OpenRouterProvider.providerID else { return nil }
-        let perMillion: Double? = openRouterModels.first { $0.id == settings.openRouterTTSModel }.map { $0.isFree ? 0 : ($0.dollarsPerMillionCharacters ?? 15) } ?? 15
+        let perMillion: Double? = openRouterModels.first { $0.id == OpenRouterSpeechCatalog.current(settings.openRouterTTSModel) }.map { $0.isFree ? 0 : ($0.dollarsPerMillionCharacters ?? 15) } ?? 15
         return perMillion.map { Double(characters) / 1_000_000 * $0 }
     }
 }

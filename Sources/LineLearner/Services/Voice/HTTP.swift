@@ -4,12 +4,15 @@ nonisolated enum VoiceError: LocalizedError {
     /// A cloud voice was asked for without being signed in.
     case signedOut(String)
     case unavailable(String)
+    /// The server answered without any audio.
+    case noAudio
     case http(Int, String)
 
     var errorDescription: String? {
         switch self {
         case .signedOut(let service): "Sign in to \(service) in Settings → Voices to use its voices."
         case .unavailable(let why): why
+        case .noAudio: "The voice server returned no audio."
         case .http(401, _): "Your OpenRouter sign-in is no longer valid. Sign in again in Settings → Voices."
         case .http(402, _): "Your OpenRouter account is out of credit. Add some in Settings → Voices."
         case .http(let code, let body): "The server returned \(code). \(body.prefix(300))"

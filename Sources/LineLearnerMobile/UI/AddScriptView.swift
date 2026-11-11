@@ -238,7 +238,9 @@ struct AddScriptView: View {
         }
         if title.isEmpty { title = url.deletingPathExtension().lastPathComponent }
         extract("Reading \(url.lastPathComponent)…") { report in
-            try await ScriptReader.text(from: url, progress: report)
+            // Files opened from other apps are copied into Documents/Inbox: once read, the copy isn't needed.
+            defer { if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) } }
+            return try await ScriptReader.text(from: url, progress: report)
         }
     }
 

@@ -119,7 +119,7 @@ struct SupporterSettings: View {
                 Text(supporter.isSupporter ? "Unlocked — thank you!" : "Greenroom Supporter unlocks")
             } footer: {
                 if !supporter.isSupporter {
-                    Text("Everything else in Greenroom is free.")
+                    Text(Supporter.everythingElseIsFree)
                 }
             }
             if !supporter.isSupporter {
@@ -140,13 +140,18 @@ struct SupporterSettings: View {
                         Text("Unlock Everything")
                         Text("One-time purchase")
                     }
+                    if supporter.isUnavailable, !supporter.isLoading {
+                        LabeledContent("The App Store didn't answer.") {
+                            Button("Try Again") { Task { await supporter.load() } }
+                        }
+                    }
                     LabeledContent("Bought it already, on this Mac or another device?") {
                         Button("Restore Purchase") { Task { await supporter.restore() } }
                             .disabled(supporter.isPurchasing)
                     }
                 } footer: {
-                    if supporter.product == nil, !supporter.isLoading {
-                        Text("The App Store can't be reached at the moment. Try again later.")
+                    if supporter.isUnavailable, !supporter.isLoading {
+                        Text("The App Store can't be reached at the moment. Check your connection, then try again.")
                     } else {
                         Text("\(Supporter.oneTime) Pay once and it's yours for good, on your Mac, iPhone and Apple Watch.")
                     }

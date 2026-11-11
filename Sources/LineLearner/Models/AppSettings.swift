@@ -68,8 +68,9 @@ final class AppSettings {
         defaultProviderID = provider == KokoroProvider.legacyProviderID ? KokoroProvider.providerID
             : RetiredProvider.names[provider] != nil ? AppleSpeechProvider.providerID : provider
         let savedTTS = value("openRouterTTSModel", OpenRouterSpeechCatalog.defaultModel)
-        // Move people off models OpenRouter has retired.
-        openRouterTTSModel = OpenRouterSpeechCatalog.retiredModels.contains(savedTTS) ? OpenRouterSpeechCatalog.defaultModel : savedTTS
+        // Move people off models OpenRouter has retired, or that have a better successor.
+        openRouterTTSModel = OpenRouterSpeechCatalog.retiredModels.contains(savedTTS) ? OpenRouterSpeechCatalog.defaultModel
+            : OpenRouterSpeechCatalog.current(savedTTS)
 
         textScale = value("textScale", 1.0)
         theme = AppTheme(rawValue: value("theme", "")) ?? .standard

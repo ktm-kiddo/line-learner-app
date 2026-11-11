@@ -109,11 +109,16 @@ final class RehearsalEngine {
     private func prepare(scriptID: UUID, from blockID: UUID?, range: Range<Int>?) -> Bool {
         let resumeFrom = currentBlockID
         let wasFinished = phase == .finished
-        stop()
-        guard let script = library.script(scriptID) else { return false }
+        // Replanning a Perform run as it goes (a jump, or a change of options): it carries on.
+        stop(keepingMicrophone: isActive && mode == .perform)
+        guard let script = library.script(scriptID) else {
+            listener.closeMicrophone()
+            return false
+        }
         errorMessage = nil
         if mode == .perform && script.myCharacterIDs.isEmpty {
             errorMessage = "Choose the character you're playing first."
+            listener.closeMicrophone()
             return false
         }
         self.scriptID = scriptID
@@ -126,6 +131,7 @@ final class RehearsalEngine {
         }
         guard stepIndex < steps.count else {
             errorMessage = mode == .perform ? "Nothing to rehearse from here." : nil
+            listener.closeMicrophone()
             return false
         }
         currentBlockID = steps[stepIndex].blockID
@@ -150,17 +156,24 @@ final class RehearsalEngine {
         }
     }
 
-    func pause() {
+    func pause() { halt(keepingMicrophone: false) }
+
+    /// Stops the run. `keepingMicrophone`: it's about to carry on (from another line, or replanned),
+    /// so the microphone stays on: with the phone locked, iOS wouldn't turn it back on.
+    private func halt(keepingMicrophone: Bool) {
         runTask?.cancel()
         runTask = nil
         isActive = false
         player.stop()
-        listener.stop()
+        if keepingMicrophone { listener.stop() } else { listener.closeMicrophone() }
+        listeningAheadFor = nil
         phase = .idle
     }
 
-    func stop() {
-        pause()
+    func stop() { stop(keepingMicrophone: false) }
+
+    private func stop(keepingMicrophone: Bool) {
+        halt(keepingMicrophone: keepingMicrophone)
         steps = []
         stepIndex = 0
         live = nil
@@ -202,7 +215,7 @@ final class RehearsalEngine {
         }
         guard !steps.isEmpty else { return }
         let wasActive = isActive
-        pause()
+        halt(keepingMicrophone: wasActive && mode == .perform)
         stepIndex = max(0, min(steps.count - 1, stepIndex + delta))
         currentBlockID = steps[stepIndex].blockID
         progress = (stepIndex, steps.count)
@@ -241,6 +254,11 @@ final class RehearsalEngine {
     }
 
     private func run() async {
+        // Perform: the microphone goes on now, while the app is surely on screen, and stays on
+        // until the run ends. Once the phone is locked iOS keeps it on, but won't turn it on.
+        // (If it was never allowed, the first line of yours asks, and turns it on then.)
+        if mode == .perform, listener.access == .granted { try? listener.openMicrophone() }
+        defer { if !Task.isCancelled { listener.closeMicrophone() } }
         // The microphone is still open from the line before, and how long a pause it skipped.
         var micOpen = false
         var heldPause = 0.0
@@ -258,7 +276,10 @@ final class RehearsalEngine {
                 switch step.action {
                 case .speak(let who, let text, let direction):
                     speaker = who
-                    try await speak(voices.parts(for: who, text: text, direction: direction, fullLine: fullLine(of: step, in: script), in: script))
+                    // Your line is next: start listening for it as this one ends.
+                    let yours = steps.indices.contains(stepIndex + 1) && steps[stepIndex + 1].action == .perform ? stepIndex + 1 : nil
+                    try await speak(voices.parts(for: who, text: text, direction: direction, fullLine: fullLine(of: step, in: script), in: script),
+                                    listeningAheadFor: yours.map { (index: $0, script: script) })
                 case .gap(let seconds):
                     speaker = nil
                     phase = .gap
@@ -302,7 +323,9 @@ final class RehearsalEngine {
     }
 
     /// Plays one or more voices. A line that can't be voiced is reported and skipped, so the run continues.
-    private func speak(_ parts: [Voices.Part]) async throws {
+    /// `listeningAheadFor`: your line follows (the step at `index`), so listening for it starts
+    /// `listenAheadSeconds` before this one ends, and you can come in over its last moment.
+    private func speak(_ parts: [Voices.Part], listeningAheadFor yours: (index: Int, script: Script)? = nil) async throws {
         guard !parts.isEmpty else { return }
         if parts.contains(where: { !voices.isReady($0) }) { phase = .preparing }
         var playable: [URL] = []
@@ -322,7 +345,44 @@ final class RehearsalEngine {
         guard !playable.isEmpty else { return }
         try Task.checkCancellation()
         phase = .speaking
+        var ahead: Task<Void, Never>?
+        defer { ahead?.cancel() }
+        if let yours, mode == .perform, listener.isMicrophoneOpen {
+            // Voices playing together end with the longest.
+            let length = playable.map(ClipPlayer.duration(of:)).max() ?? 0
+            ahead = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, length - Self.listenAheadSeconds)))
+                guard !Task.isCancelled else { return }
+                self?.listenAhead(for: yours.index, in: yours.script, until: Date().addingTimeInterval(min(length, Self.listenAheadSeconds)))
+            }
+        }
         try await player.play(playable)
+    }
+
+    /// How long before the line before yours ends that listening for yours starts: voices often
+    /// leave a moment at the end of a line, and an actor coming in over it shouldn't be cut off.
+    private static let listenAheadSeconds = 0.75
+
+    /// The line listening started early for (see `listenAheadSeconds`), until it's yours to say.
+    @ObservationIgnored private var listeningAheadFor: UUID?
+
+    /// Starts listening for your line at `index` while the line before it is still playing (it
+    /// ends at `castEnds`). Only with the microphone already on: never asks for it or turns it on.
+    private func listenAhead(for index: Int, in script: Script, until castEnds: Date) {
+        guard isActive, steps.indices.contains(index), case .perform = steps[index].action,
+              let block = script.blocks.first(where: { $0.id == steps[index].blockID }),
+              case let matcher = LineMatcher(line: block.spokenText), !matcher.isEmpty,
+              listener.isMicrophoneOpen, !listener.isListening else { return }
+        let next = RehearsalPlanner.runOn(after: index, in: steps).flatMap { n in script.blocks.first { $0.id == steps[n.index].blockID } }
+        guard (try? listener.start(localeIdentifier: settings.recognitionLocale, contextualStrings: vocabulary(for: matcher, next: next, in: script))) != nil else { return }
+        // The cast is still speaking: its sound isn't you (though any words you say count).
+        listener.holdActivity(until: castEnds)
+        listeningAheadFor = block.id
+    }
+
+    /// The words to prime the recognisers with for a line: its own, the next line's if it runs on, and the cast's names.
+    private func vocabulary(for matcher: LineMatcher, next: Block?, in script: Script) -> [String] {
+        matcher.vocabulary + (next.map { LineMatcher(line: $0.spokenText).vocabulary } ?? []) + script.characters.map { $0.displayName }
     }
 
     private func prefetch(after index: Int, in script: Script) {
@@ -349,6 +409,7 @@ final class RehearsalEngine {
     private func perform(_ blockID: UUID, in script: Script, micOpen: Bool = false, runsOnInto next: Block? = nil, hold: Double = 0) async throws -> Bool {
         guard let block = script.blocks.first(where: { $0.id == blockID }), case let matcher = LineMatcher(line: block.spokenText), !matcher.isEmpty else {
             listener.stop()
+            listeningAheadFor = nil
             return false
         }
 
@@ -369,16 +430,38 @@ final class RehearsalEngine {
         let runsOn = next != nil
         var attempts = 0
         var carried = micOpen && listener.isListening
+        // Listening since the line before this one was ending (see `listenAhead`).
+        var listeningAlready = !carried && listeningAheadFor == blockID && listener.isListening
+        listeningAheadFor = nil
         while true {
             try Task.checkCancellation()
             if carried {
                 // No chime: you're still going.
                 listener.startNextLine(after: carriedWords)
+            } else if listeningAlready {
+                listeningAlready = false
+                // Already under way, over the end of the line before: no chime to talk over.
+                // (Where words are recognised, only if they're the start of this line: the
+                // microphone may have caught the cast's last words.)
+                let underWay = listener.recognitionAvailable
+                    ? heard(for: matcher).contains { matcher.match($0).reached > 0 }
+                    : listener.heardSpeech
+                if !underWay {
+                    // Whatever was heard belongs to the line before, and the clock starts now.
+                    listener.startNextLine()
+                    if settings.playChime {
+                        listener.holdActivity(until: Date().addingTimeInterval(0.25)) // the chime isn't you
+                        Chime.yourTurn()
+                    }
+                }
             } else {
                 if settings.playChime { Chime.yourTurn() }
                 try await Task.sleep(for: .milliseconds(120)) // let the chime clear the mic
-                let vocabulary = matcher.vocabulary + (next.map { LineMatcher(line: $0.spokenText).vocabulary } ?? []) + script.characters.map { $0.displayName }
-                try listener.start(localeIdentifier: settings.recognitionLocale, contextualStrings: vocabulary)
+                guard try await startListening(localeIdentifier: settings.recognitionLocale, contextualStrings: vocabulary(for: matcher, next: next, in: script)) else {
+                    // ✓ or ✕ while the microphone couldn't start: the line's done, unheard.
+                    live = nil
+                    return false
+                }
             }
             carriedWords = nil
             phase = .listening
@@ -510,6 +593,30 @@ final class RehearsalEngine {
     /// "Line!", "line", "LINE?": the actor asking for a prompt (the scripted word counts too).
     private static func isLineCall(_ word: String) -> Bool {
         word.lowercased().filter(\.isLetter) == "line"
+    }
+
+    /// Starts listening for your line. If the microphone won't start (iOS refuses to turn it on
+    /// with the phone locked or the app otherwise in the background, unless it's already on), your
+    /// line isn't skipped: the run waits on it, trying again each second, until the microphone
+    /// starts (Greenroom is back on screen) or you press ✓ or ✕. Returns whether it started.
+    private func startListening(localeIdentifier: String, contextualStrings: [String]) async throws -> Bool {
+        do {
+            try listener.start(localeIdentifier: localeIdentifier, contextualStrings: contextualStrings)
+            return true
+        } catch {
+            phase = .listening
+            errorMessage = "The microphone can't turn on while the screen is off. Open Greenroom to carry on, or press ✓ when you've said your line."
+        }
+        while pendingCommand == nil {
+            try await Task.sleep(for: .seconds(1))
+            if (try? listener.start(localeIdentifier: localeIdentifier, contextualStrings: contextualStrings)) != nil {
+                errorMessage = nil
+                return true
+            }
+        }
+        pendingCommand = nil
+        errorMessage = nil
+        return false
     }
 
     /// No microphone: show the line state and wait for ✓ / ✕.

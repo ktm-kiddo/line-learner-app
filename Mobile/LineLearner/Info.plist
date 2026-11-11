@@ -70,11 +70,11 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this iPhone.</string>
+	<string>Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this device.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Your speech is transcribed on this iPhone to follow along with your lines and give you feedback.</string>
+	<string>Your speech is transcribed on this device to follow along with your lines and give you feedback.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

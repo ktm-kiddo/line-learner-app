@@ -34,6 +34,10 @@ final class SpeechListener {
     @ObservationIgnored var usesMicrophone = true
 
     @ObservationIgnored private let engine = AVAudioEngine()
+    /// The microphone's tap is installed and its engine started.
+    @ObservationIgnored private var micOpen = false
+    /// Where the microphone's audio goes: the current line's recognisers, or nowhere.
+    @ObservationIgnored private let sink = TapSink()
     @ObservationIgnored private var audio: AsyncStream<Recognition.Chunk>.Continuation?
     @ObservationIgnored private var analyzer: SpeechAnalyzer?
     @ObservationIgnored private var reader: Task<Void, Never>?
@@ -83,6 +87,7 @@ final class SpeechListener {
         heardSpeech = false
         voiced = 0
         lastActivity = Date()
+        activityHeldUntil = .distantPast
 
         // Audio queues up while the recognisers load, so the first word isn't lost.
         let (chunks, audio) = AsyncStream<Recognition.Chunk>.makeStream()
@@ -98,24 +103,51 @@ final class SpeechListener {
 
         if usesMicrophone {
             do {
-                try AudioSession.activate()
-                let input = engine.inputNode
-                let format = input.outputFormat(forBus: 0)
-                guard format.sampleRate > 0 else { throw ListenerError.noMicrophone }
-                input.removeTap(onBus: 0)
-                input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.makeTap(audio: audio) { [weak self] db in
-                    Task { @MainActor in self?.handleLevel(db, session: currentSession) }
-                })
-                engine.prepare()
-                try engine.start()
+                try openMicrophone()
             } catch {
                 audio.finish()
                 reader?.cancel()
                 throw error
             }
+            sink.audio = audio
         }
         self.audio = audio
         isListening = true
+    }
+
+    /// Whether the microphone is on (if only between lines, its audio going nowhere).
+    var isMicrophoneOpen: Bool { usesMicrophone && micOpen && engine.isRunning }
+
+    /// Turns the microphone on for a whole Perform run. iOS won't turn it on while the app is in
+    /// the background (the phone locked, or in a pocket), but keeps it on if it already is, so it
+    /// stays on between your lines rather than going off after each. Does nothing if it's on.
+    func openMicrophone() throws {
+        guard usesMicrophone, !isMicrophoneOpen else { return }
+        try AudioSession.activate()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0 else { throw ListenerError.noMicrophone }
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.makeTap(sink: sink) { [weak self] db in
+            Task { @MainActor in self?.handleLevel(db) }
+        })
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+        micOpen = true
+    }
+
+    /// Turns the microphone off: the run is paused or over.
+    func closeMicrophone() {
+        stop()
+        guard usesMicrophone, micOpen else { return }
+        micOpen = false
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
     }
 
     /// Audio in place of the microphone's, when `usesMicrophone` is off.
@@ -159,12 +191,10 @@ final class SpeechListener {
         try? await Task.sleep(for: .milliseconds(80)) // let the results arrive
     }
 
+    /// Ends the line. The microphone stays on (see `openMicrophone`), its audio going nowhere.
     func stop() {
         guard isListening else { return }
-        if usesMicrophone {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
+        sink.audio = nil
         audio?.finish() // the recognisers shut down once they've drained it
         audio = nil
         analyzer = nil
@@ -205,6 +235,23 @@ final class SpeechListener {
 
     private func handleLevel(_ db: Float, session: Int) {
         guard session == self.session else { return }
+        handleLevel(db)
+    }
+
+    /// Until then, sound isn't taken for your voice: the cast's line is still playing, or the chime.
+    /// Words recognised still count.
+    @ObservationIgnored private var activityHeldUntil = Date.distantPast
+
+    func holdActivity(until date: Date) {
+        activityHeldUntil = max(activityHeldUntil, date)
+    }
+
+    private func handleLevel(_ db: Float) {
+        guard isListening else { return }
+        guard Date() >= activityHeldUntil else {
+            level = Double(max(0, min(1, (db + 55) / 45)))
+            return
+        }
         // Adaptive floor: drops instantly to quieter levels, creeps up slowly (~1 dB/s).
         noiseFloor = db < noiseFloor ? db : noiseFloor + 0.025
         let speaking = db > max(-52, noiseFloor + 12)
@@ -219,8 +266,10 @@ final class SpeechListener {
 
     // MARK: Nonisolated callback factory (runs on the audio thread)
 
-    nonisolated private static func makeTap(audio: AsyncStream<Recognition.Chunk>.Continuation, onLevel: @Sendable @escaping (Float) -> Void) -> AVAudioNodeTapBlock {
+    nonisolated private static func makeTap(sink: TapSink, onLevel: @Sendable @escaping (Float) -> Void) -> AVAudioNodeTapBlock {
         { buffer, _ in
+            // Between lines, nobody's listening: the audio goes nowhere.
+            guard let audio = sink.audio else { return }
             // The engine reuses its buffer, so the recognisers get a copy.
             if let copy = Recognition.copy(of: buffer) { audio.yield(Recognition.Chunk(buffer: copy)) }
             onLevel(Recognition.level(of: buffer))
@@ -230,6 +279,18 @@ final class SpeechListener {
     enum ListenerError: LocalizedError {
         case noMicrophone
         var errorDescription: String? { "No microphone is available." }
+    }
+}
+
+/// The current line's audio stream, set on the main actor and read by the microphone's tap on
+/// the audio thread.
+private nonisolated final class TapSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _audio: AsyncStream<Recognition.Chunk>.Continuation?
+
+    var audio: AsyncStream<Recognition.Chunk>.Continuation? {
+        get { lock.withLock { _audio } }
+        set { lock.withLock { _audio = newValue } }
     }
 }
 

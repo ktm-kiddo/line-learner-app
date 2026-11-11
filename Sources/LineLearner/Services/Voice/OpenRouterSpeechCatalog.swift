@@ -8,13 +8,29 @@ import LineLearnerCore
 /// hints: Google's published descriptions for Gemini voices, plus name patterns for the rest.
 nonisolated enum OpenRouterSpeechCatalog {
     /// High quality, inexpensive, and 30 distinct voices, so a whole cast can each get their own.
-    static let defaultModel = "google/gemini-3.1-flash-tts-preview"
+    /// It also says the line exactly as written and takes its direction separately, where the
+    /// 3.1 preview before it read both from one prompt and now and then spoke more than the line.
+    static let defaultModel = "google/gemini-3.8-flash-tts"
 
     /// Roughly what's spoken by the other characters in a full-length play (about two hours).
     static let charactersInAPlay = 100_000
 
     /// Earlier defaults that OpenRouter no longer offers; settings holding these are migrated.
     static let retiredModels: Set<String> = ["openai/gpt-4o-mini-tts-2025-12-15", "openai/gpt-4o-mini-tts"]
+
+    /// Models with a better successor that has the same voices. Settings and castings holding one
+    /// use the successor instead, so nobody needs to recast.
+    static let superseded = ["google/gemini-3.1-flash-tts-preview": "google/gemini-3.8-flash-tts"]
+
+    /// The model to render with for one saved in settings or a casting.
+    static func current(_ model: String) -> String { superseded[model] ?? model }
+
+    /// Whether a model takes a short note on delivery ("whispering", "gruff, impatient") apart
+    /// from the words to say. The rest would ignore it or, worse, read it out.
+    static func takesDirection(_ model: String) -> Bool {
+        let model = current(model)
+        return model.hasPrefix("google/gemini") || model.hasPrefix("fish-audio/")
+    }
 
     struct Model: Decodable, Identifiable, Hashable, Sendable {
         var id: String

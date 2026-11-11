@@ -1,5 +1,6 @@
 #if os(watchOS)
 import Foundation
+import Observation
 import WatchConnectivity
 import LineLearnerCore
 
@@ -21,6 +22,21 @@ final class PhoneLink: NSObject {
         model.transmit = { [weak self] in self?.send($0) }
         session.delegate = self
         session.activate()
+        observeSupporter()
+    }
+
+    /// Bought here on the watch (or refunded): tell the phone, which hears from its own App Store
+    /// only later. Only this watch's own purchase, never what the phone said, so a refund can't
+    /// be kept alive by each side repeating the other.
+    private func observeSupporter() {
+        withObservationTracking {
+            _ = model.supporter.isSupporter
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.observeSupporter()
+                self?.publishHave()
+            }
+        }
     }
 
     private func send(_ command: RemoteCommand) {
@@ -39,10 +55,11 @@ final class PhoneLink: NSObject {
         }
     }
 
-    /// Tells the phone which scripts are here; it sends the ones that aren't.
+    /// Tells the phone which scripts are here (it sends the ones that aren't), and whether
+    /// Greenroom Supporter was bought on this watch.
     private func publishHave() {
         guard session.activationState == .activated else { return }
-        try? session.updateApplicationContext([WatchSync.Key.have: model.store.have])
+        try? session.updateApplicationContext([WatchSync.Key.have: model.store.have, WatchSync.Key.supporter: model.supporter.isSupporter])
     }
 
     private func apply(manifest data: Data?) {

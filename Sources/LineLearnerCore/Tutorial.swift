@@ -3,7 +3,7 @@ import Foundation
 /// How Greenroom works, a page at a time: shown the first time the app opens (along with the
 /// sample scene), and again from Settings on iPhone or the Help menu on the Mac.
 public enum Tutorial {
-    public enum Device: Sendable { case mac, iPhone }
+    public enum Device: Sendable { case mac, iPhone, iPad }
 
     public struct Page: Identifiable, Sendable {
         public let symbol: String
@@ -14,6 +14,21 @@ public enum Tutorial {
 
     public static func pages(for device: Device) -> [Page] {
         let mac = device == .mac
+        let elsewhere: Page = switch device {
+        case .mac:
+            Page(symbol: "iphone.and.arrow.forward",
+                 title: "Take It With You",
+                 body: "Choose Share Script with Audio and AirDrop it to your iPhone to rehearse anywhere, with the same voices. With Greenroom Supporter, it comes to your Apple Watch too.")
+        case .iPhone:
+            Page(symbol: "applewatch",
+                 title: "On Your Wrist and Your Mac",
+                 body: "With Greenroom Supporter, rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac makes richer AI voices and shares scripts here with them.")
+        case .iPad:
+            // An iPad can't pair with an Apple Watch.
+            Page(symbol: "laptopcomputer.and.arrow.down",
+                 title: "Voices from Your Mac",
+                 body: "Greenroom on a Mac makes richer AI voices. Choose Share Script with Audio there and AirDrop it here to rehearse with the same voices.")
+        }
         return [
             Page(symbol: "theatermasks",
                  title: "Welcome to Greenroom",
@@ -41,11 +56,7 @@ public enum Tutorial {
                  body: mac
                     ? "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The brain button on the rehearsal bar sets how much shows."
                     : "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The brain button sets how much shows."),
-            Page(symbol: mac ? "iphone.and.arrow.forward" : "applewatch",
-                 title: mac ? "Take It With You" : "On Your Wrist and Your Mac",
-                 body: mac
-                    ? "Choose Share Script with Audio and AirDrop it to your iPhone to rehearse anywhere, with the same voices. With Greenroom Supporter, it comes to your Apple Watch too."
-                    : "With Greenroom Supporter, rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac makes richer AI voices and shares scripts here with them."),
+            elsewhere,
             Page(symbol: "play.circle",
                  title: "Try It Now",
                  body: "“The Box” is a short scene to practise on. Open it, choose the Kid or the Parent, and press play."),

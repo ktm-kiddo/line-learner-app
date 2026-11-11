@@ -182,7 +182,7 @@ private struct OpenRouterVoiceModel: View {
 
     var body: some View {
         @Bindable var s = model.settings
-        let models = model.voices.openRouterModels.sorted { a, b in
+        let models = model.voices.openRouterModels.filter { OpenRouterSpeechCatalog.superseded[$0.id] == nil }.sorted { a, b in
             (a.id == OpenRouterSpeechCatalog.defaultModel ? 0 : 1, a.name ?? a.id) < (b.id == OpenRouterSpeechCatalog.defaultModel ? 0 : 1, b.name ?? b.id)
         }
         Picker(selection: $s.openRouterTTSModel) {

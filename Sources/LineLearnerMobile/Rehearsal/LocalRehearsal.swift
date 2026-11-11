@@ -30,11 +30,13 @@ package final class LocalRehearsal {
         engine.onCursorMove = { [settings] scriptID, blockID in settings.setLastLine(blockID, in: scriptID) }
         // A call or an alarm: pause, so the rehearsal doesn't carry on unheard.
         interruptions = AudioSession.onInterruption { [weak self] in self?.engine.pause() }
+        #if targetEnvironment(simulator)
         // Testing in the Simulator, where the speaker and microphone are the Mac's:
         // `SIMCTL_CHILD_LL_MUTED=1 SIMCTL_CHILD_LL_NO_MIC=1 xcrun simctl launch …`.
         let environment = ProcessInfo.processInfo.environment
         if environment["LL_MUTED"] != nil { isMuted = true }
         if environment["LL_NO_MIC"] != nil { usesMicrophone = false }
+        #endif
     }
 
     /// Plays in silence (self-test only).

@@ -71,9 +71,9 @@ final class PhoneModel {
         interruptions = AudioSession.onInterruption { [weak self] in self?.engine.pause() }
         nowPlaying = NowPlaying(model: self)
         if connectsToWatch { watch = WatchLink(model: self) }
+        #if targetEnvironment(simulator)
         // Testing in the Simulator: `SIMCTL_CHILD_LL_IMPORT=<file> xcrun simctl launch …` imports it at launch.
         if let file = ProcessInfo.processInfo.environment["LL_IMPORT"] { open(URL(fileURLWithPath: file)) }
-        #if targetEnvironment(simulator)
         // And `SIMCTL_CHILD_LL_SHEET=settings` opens the first script, with that sheet over it.
         if ProcessInfo.processInfo.environment["LL_SHEET"] != nil, let first = library.scripts.first { path = [first.id] }
         // And `SIMCTL_CHILD_LL_ADD=<file>` opens Add Script reading that file.
@@ -210,8 +210,8 @@ final class PhoneModel {
             guard let script = library.script(scriptID) else { return "That script isn't on your iPhone any more." }
             if mode == .perform {
                 guard !script.myCharacterIDs.isEmpty else { return "Choose the character you're playing first." }
-                // iOS doesn't let an app in the background turn the microphone on.
-                guard !Screen.isInBackground || AudioSession.isActive else { return "Open Greenroom on your iPhone to perform." }
+                // iOS doesn't let an app in the background turn the microphone on, only keep it on.
+                guard !Screen.isInBackground || engine.listener.isMicrophoneOpen else { return "Open Greenroom on your iPhone to perform." }
             }
             if openScriptID != scriptID { path = [scriptID] }
             engine.mode = mode

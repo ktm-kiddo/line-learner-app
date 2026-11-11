@@ -30,10 +30,12 @@ struct WatchLockTests {
         #expect(model(store).isUnlocked)
     }
 
-    @Test func theListEndsWithAHeart() throws {
-        let last = try #require(Supporter.unlocks.last)
-        #expect(last.title == "Support ongoing development")
-        #expect(last.symbol == "heart.fill")
+    /// Only what it unlocks is listed (supporting development is said beside it, not in it), and
+    /// an iPad, which can't pair with a watch, isn't offered the watch app.
+    @Test func theListIsWhatItUnlocks() {
         #expect(Supporter.unlocks.first?.title == "The Apple Watch app")
+        #expect(Supporter.unlocks.count == 4)
+        #expect(!Supporter.unlocks.contains { $0.symbol == "heart.fill" })
+        #expect(Supporter.unlocksWithoutWatch.map(\.title) == ["Ghost Light theme", "Prompt Book theme", "Curtain Up theme"])
     }
 }

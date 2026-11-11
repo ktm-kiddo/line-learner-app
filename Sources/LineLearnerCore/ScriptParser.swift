@@ -26,7 +26,10 @@ public enum ScriptFormat: String, Sendable, Codable {
 ///
 /// Recognises three families of layout:
 /// - **Screenplay** — a CHARACTER cue alone on a line, dialogue beneath, `(parentheticals)`.
-/// - **Stage play** — `HAMLET: To be…`, `Hamlet. To be…`, `MOM (sighing): Fine.`
+/// - **Stage play** — `HAMLET: To be…`, `HAMLET. To be…`, `MOM (sighing): Fine.`, `HAMLET — To be…`,
+///   and the cue styles of printed and scanned editions, which are told from ordinary sentences
+///   by how often a name opens a line across the whole script: `Hamlet To be…` (acting
+///   editions), `Hamlet. To be…`, and `Hamlet` alone on a line above the speech.
 /// - **Fountain** — including forced elements (`@Name`, `.HEADING`, `!action`, `> TRANSITION`).
 ///
 /// Every block gets a confidence score so the UI (or an LLM pass) can focus on the doubtful parts.
@@ -132,9 +135,11 @@ public struct ScriptParser: Sendable {
         text = removeDelimited(text, open: "/*", close: "*/")
         text = removeDelimited(text, open: "[[", close: "]]")
         let lines = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let heads = runningHeads(lines)
         var out: [String] = []
         out.reserveCapacity(lines.count)
         for (i, t) in lines.enumerated() {
+            if heads.contains(i) { continue }
             // A bare number or "More" straight under a cue is the line itself ("KID / 42"), not a page number.
             if isPageJunk(t), !(i > 0 && !lines[i - 1].isEmpty && LineRules.screenplayCue(lines[i - 1]) != nil) { continue }
             out.append(t)
@@ -154,6 +159,53 @@ public struct ScriptParser: Sendable {
         }
         out += rest
         return out
+    }
+
+    /// Running heads of printed editions ("2 Joking Apart", "Act I Scene 1 3"): the play's title
+    /// or the current scene beside a page number, at the top of each page. Where the page turned
+    /// mid-sentence, the blank lines around the head go too, so the sentence stays in one piece.
+    static func runningHeads(_ lines: [String]) -> Set<Int> {
+        struct Head { var index: Int; var text: String; var number: Substring }
+        func isBlank(_ i: Int) -> Bool { i < 0 || i >= lines.count || lines[i].isEmpty }
+        var found: Set<Int> = []
+        var candidates: [Head] = []
+        for (i, t) in lines.enumerated() where t.count >= 3 && t.count <= 48 {
+            guard let first = t.first, let last = t.last, first.isNumber || last.isNumber, !t.contains("(") else { continue }
+            let head: Head
+            if let m = t.wholeMatch(of: ParserPatterns.headTrailingNumber) {
+                head = Head(index: i, text: String(m.1), number: m.2)
+            } else if let m = t.wholeMatch(of: ParserPatterns.headLeadingNumber) {
+                head = Head(index: i, text: String(m.2), number: m.1)
+            } else { continue }
+            let words = head.text.split(separator: " ")
+            guard words.count <= 6 else { continue }
+            // "Act I Scene 1 3" is a heading plus a page number; "SCENE 3" is just a heading.
+            if LineRules.sceneHeading(head.text) != nil, let lastWord = words.last?.lowercased(), lastWord != "act", lastWord != "scene" {
+                found.insert(i)
+            } else if LineRules.sceneHeading(t) == nil, i == 0 || !(LineRules.screenplayCue(lines[i - 1]) != nil) {
+                candidates.append(head)
+            }
+        }
+        let smallWords: Set<Substring> = ["of", "the", "and", "a", "an", "in", "to", "for", "on", "at"]
+        for (_, group) in Dictionary(grouping: candidates, by: { $0.text.lowercased() }) {
+            let recurs = Set(group.map(\.number)).count >= 2
+            for head in group {
+                let words = head.text.split(separator: " ")
+                let titled = words.count >= 2 && words.allSatisfy { smallWords.contains($0) || $0.first?.isUppercase == true }
+                // Again and again with a different number: or once, straight after a page break.
+                if recurs ? (isBlank(head.index - 1) || isBlank(head.index + 1)) : (titled && isBlank(head.index - 1) && !isBlank(head.index + 1)) {
+                    found.insert(head.index)
+                }
+            }
+        }
+        for i in found {
+            guard let before = lines[..<i].lastIndex(where: { !$0.isEmpty }), !found.contains(before),
+                  let end = lines[before].last, !".!?:;\"”)…]".contains(end) else { continue }
+            found.formUnion((before + 1)..<i)
+            var after = i + 1
+            while after < lines.count, lines[after].isEmpty { found.insert(after); after += 1 }
+        }
+        return found
     }
 
     /// Page numbers, "(MORE)", "(CONTINUED)", headers left behind by PDF extraction.
@@ -276,8 +328,36 @@ public struct ScriptParser: Sendable {
         var colonCounts: [String: Int] = [:]
         var dotCounts: [String: Int] = [:]
         var screenplayCounts: [String: Int] = [:]
+        var dashCounts: [String: Int] = [:]
         var forcedCount = 0
         var known: Set<String> = []
+
+        /// Cue styles with nothing to mark them but habit: a name that opens line after line.
+        /// They are only read when one of them is how most of the script's speeches begin.
+        enum Style { case standard, bare, titleDot, alone }
+        private(set) var style = Style.standard
+
+        /// What follows a name at the start of a line, across the script.
+        struct Tally {
+            var display: String
+            var count = 0
+            /// Times a direction followed the name: "Anthea (off) Coming."
+            var notes = 0
+            /// Times "I" followed, as it would after "Oh" or "And" too.
+            var firstPerson = 0
+            var shouted = 0
+            var followers: Set<String> = []
+        }
+        private var bare: [String: Tally] = [:]
+        /// Names sure to be speakers in a bare-cue script, and names that only probably are.
+        private(set) var strongBare: Set<String> = []
+        private(set) var weakBare: Set<String> = []
+        private var titleDotCounts: [String: Int] = [:]
+        private var aloneCounts: [String: Int] = [:]
+        private var titleDotNames: Set<String> = []
+        private var aloneNames: Set<String> = []
+        /// Words the script also writes in lowercase: a character's name hardly ever is.
+        private var lowerWords: [String: Int] = [:]
 
         init(lines: [String], known: Set<String> = []) {
             self.known = known
@@ -285,8 +365,71 @@ public struct ScriptParser: Sendable {
                 if line.hasPrefix("@") || line.hasPrefix("!") || line.hasPrefix(">") || (line.hasPrefix(".") && !line.hasPrefix("..")) { forcedCount += 1 }
                 if let cue = LineRules.colonCue(line) { colonCounts[CharacterKey.make(cue.name), default: 0] += 1 }
                 if let cue = LineRules.dotCue(line) { dotCounts[CharacterKey.make(cue.name), default: 0] += 1 }
+                if let cue = LineRules.dashCue(line) { dashCounts[CharacterKey.make(cue.name), default: 0] += 1 }
                 let nextAdjacent = i + 1 < lines.count && !lines[i + 1].isEmpty
                 if nextAdjacent, let cue = LineRules.screenplayCue(line) { screenplayCounts[CharacterKey.make(cue.name), default: 0] += 1 }
+
+                for word in line.split(whereSeparator: { !$0.isLetter }) where word.first?.isLowercase == true {
+                    lowerWords[word.uppercased(), default: 0] += 1
+                }
+                for lead in LineRules.bareLeads(line) {
+                    var tally = bare[CharacterKey.make(lead.name)] ?? Tally(display: lead.name)
+                    tally.count += 1
+                    if lead.note != nil { tally.notes += 1 }
+                    if lead.name == lead.name.uppercased() { tally.shouted += 1 }
+                    let follower = lead.text.prefix { $0 != " " }.uppercased().filter(\.isLetter)
+                    if ["I", "IM", "ILL", "IVE", "ID"].contains(follower) { tally.firstPerson += 1 }
+                    tally.followers.insert(follower)
+                    bare[CharacterKey.make(lead.name)] = tally
+                }
+                if let cue = LineRules.titleDotCue(line) { titleDotCounts[CharacterKey.make(cue.name), default: 0] += 1 }
+                if nextAdjacent, let cue = LineRules.aloneCue(line) { aloneCounts[CharacterKey.make(cue.name), default: 0] += 1 }
+            }
+            settleNames()
+        }
+
+        /// Could these words be someone's name, going by the rest of the script?
+        private func isNameLike(_ key: String) -> Bool {
+            let words = key.split(separator: " ").map(String.init)
+            guard let first = words.first, let last = words.last, LineRules.isPlausibleName(key) else { return false }
+            if LineRules.sentenceOpeners.contains(last) || LineRules.honorifics.contains(last) { return false }
+            return words.count == 1 || !LineRules.sentenceOpeners.contains(first)
+        }
+
+        private func lowercaseUses(_ key: String) -> Int {
+            key.split(separator: " ").map { lowerWords[String($0)] ?? 0 }.min() ?? 0
+        }
+
+        private mutating func settleNames() {
+            for (key, tally) in bare where isNameLike(key) {
+                let lower = lowercaseUses(key)
+                let varied = tally.count - tally.firstPerson >= 3 && tally.followers.count >= 3 && lower * 2 <= tally.count
+                if known.contains(key) || tally.notes >= 2 || (tally.shouted >= 2 && tally.shouted == tally.count) || varied {
+                    strongBare.insert(key)
+                } else if tally.count >= 2, lower == 0, tally.followers.count >= 2 || tally.notes >= 1 {
+                    weakBare.insert(key)
+                }
+            }
+            // "Richard Oh" before a capital is Richard saying "Oh…", not someone called Richard Oh.
+            for key in strongBare.union(weakBare) {
+                guard let cut = key.lastIndex(of: " ") else { continue }
+                let shorter = String(key[..<cut])
+                if strongBare.contains(shorter) || weakBare.contains(shorter), (bare[key]?.count ?? 0) * 2 < (bare[shorter]?.count ?? 0) {
+                    strongBare.remove(key)
+                    weakBare.remove(key)
+                }
+            }
+            titleDotNames = Set(titleDotCounts.filter { $0.value >= 3 && isNameLike($0.key) && lowercaseUses($0.key) == 0 }.keys)
+            aloneNames = Set(aloneCounts.filter { $0.value >= 3 && isNameLike($0.key) && lowercaseUses($0.key) == 0 }.keys)
+
+            let bareNames = strongBare.union(weakBare)
+            let scores: [(Style, Int)] = [
+                (.bare, strongBare.isEmpty && weakBare.count < 2 ? 0 : bareNames.reduce(0) { $0 + (bare[$1]?.count ?? 0) }),
+                (.titleDot, titleDotNames.count < 2 ? 0 : titleDotNames.reduce(0) { $0 + (titleDotCounts[$1] ?? 0) }),
+                (.alone, aloneNames.count < 2 ? 0 : aloneNames.reduce(0) { $0 + (aloneCounts[$1] ?? 0) }),
+            ]
+            if let best = scores.max(by: { $0.1 < $1.1 }), best.1 >= 3, best.1 > markedScore, best.1 > screenplayScore {
+                style = best.0
             }
         }
 
@@ -294,12 +437,82 @@ public struct ScriptParser: Sendable {
             counts.values.filter { $0 >= 2 }.reduce(0, +)
         }
 
-        func format(fountainHint: Bool) -> ScriptFormat {
-            let colon = score(colonCounts) + score(dotCounts)
+        /// Speeches opened by a punctuated cue: "NAME:", "NAME.", "NAME —".
+        private var markedScore: Int { score(colonCounts) + score(dotCounts) + score(dashCounts) }
+
+        private var screenplayScore: Int {
             // Weak signal for short scripts: several distinct CAPS cues, each directly followed by
             // text. (Not applied to "Name:" layouts, where "Note:" / "Setting:" would false-positive.)
             let weakScreenplay = screenplayCounts.count >= 2 ? screenplayCounts.values.reduce(0, +) : 0
-            let screenplay = max(score(screenplayCounts), colon == 0 ? weakScreenplay : 0)
+            return max(score(screenplayCounts), markedScore == 0 ? weakScreenplay : 0)
+        }
+
+        /// "Richard Have you brought the matches?", when Richard is a speaker in a bare-cue script.
+        func bareCue(_ line: String) -> (cue: LineRules.Cue, confidence: Double)? {
+            let leads = LineRules.bareLeads(line)
+            for lead in leads.reversed() {
+                let key = CharacterKey.make(lead.name)
+                if strongBare.contains(key) { return (lead, 0.9) }
+                if weakBare.contains(key) { return (lead, 0.65) }
+            }
+            // A scanning slip in a name: "Anthes (off) Coming." is Anthea.
+            guard var lead = leads.first, !lead.name.contains(" ") else { return nil }
+            let key = CharacterKey.make(lead.name)
+            guard key.count >= 5, (bare[key]?.count ?? 0) <= 1, lowerWords[key] == nil,
+                  let name = strongBare.sorted().first(where: { LineRules.isOneEditApart($0, key) }) else { return nil }
+            lead.name = bare[name]?.display ?? name
+            return (lead, 0.6)
+        }
+
+        /// Scans run speeches together ("…Ahhh... Richard All right back there?"): splits a line
+        /// where a sentence ends and a speaker's cue follows, or a cue with its direction does.
+        func splitMergedCues(_ line: String) -> [String] {
+            var pieces: [String] = []
+            var start = line.startIndex
+            var depth = 0
+            var previous: Character = " "
+            var i = line.startIndex
+            while i < line.endIndex {
+                let c = line[i]
+                if c == "(" { depth += 1 } else if c == ")" { depth = max(0, depth - 1) }
+                let next = line.index(after: i)
+                if c == " ", depth == 0, i > start, next < line.endIndex, line[next].isUppercase {
+                    let rest = String(line[next...])
+                    if let found = bareCue(rest), found.confidence >= 0.9 || found.cue.note != nil,
+                       ".?!…-".contains(previous) || (found.cue.note != nil && previous != ",") {
+                        pieces.append(String(line[start..<i]))
+                        start = next
+                    }
+                }
+                previous = c
+                i = next
+            }
+            pieces.append(String(line[start...]))
+            return pieces
+        }
+
+        /// "RICHARD — Have you…", for a name that opens its speeches this way more than once.
+        func dashCue(_ line: String) -> LineRules.Cue? {
+            guard let cue = LineRules.dashCue(line), (dashCounts[CharacterKey.make(cue.name)] ?? 0) >= 2 else { return nil }
+            return cue
+        }
+
+        /// "Richard. Have you…", in a script whose speeches open this way.
+        func titleDotCue(_ line: String) -> LineRules.Cue? {
+            guard style == .titleDot, let cue = LineRules.titleDotCue(line), titleDotNames.contains(CharacterKey.make(cue.name)) else { return nil }
+            return cue
+        }
+
+        /// "Richard" on a line of its own above the speech, in a script laid out this way.
+        func aloneCue(_ line: String) -> LineRules.Cue? {
+            guard style == .alone, let cue = LineRules.aloneCue(line), aloneNames.contains(CharacterKey.make(cue.name)) else { return nil }
+            return cue
+        }
+
+        func format(fountainHint: Bool) -> ScriptFormat {
+            if style != .standard { return .stagePlay }
+            let colon = markedScore
+            let screenplay = screenplayScore
             if colon == 0 && screenplay == 0 { return fountainHint ? .fountain : .unknown }
             if screenplay >= colon { return fountainHint || forcedCount > 2 ? .fountain : .screenplay }
             return .stagePlay
@@ -308,7 +521,9 @@ public struct ScriptParser: Sendable {
         /// How often this name appears as a speaker, across any cue style.
         /// Ensemble cues ("ALL", "KID & PARENT" where both speak elsewhere) count as well established.
         func frequency(of key: String) -> Int {
-            let direct = (colonCounts[key] ?? 0) + (dotCounts[key] ?? 0) + (screenplayCounts[key] ?? 0)
+            var direct = (colonCounts[key] ?? 0) + (dotCounts[key] ?? 0) + (dashCounts[key] ?? 0) + (screenplayCounts[key] ?? 0)
+            if titleDotNames.contains(key) { direct += titleDotCounts[key] ?? 0 }
+            if aloneNames.contains(key) { direct += aloneCounts[key] ?? 0 }
             if direct >= 2 { return direct }
             if known.contains(key) || CharacterKey.chorusNames.contains(key) { return max(direct, 2) }
             let parts = CharacterKey.groupParts(key)
@@ -363,8 +578,20 @@ public struct ScriptParser: Sendable {
                                            confidence: confidence ?? open?.confidence ?? 0.9)
         }
 
+        /// Acting-edition layout: "Richard Have you…", with directions as paragraphs of their own.
+        private var bare: Bool { cueStats.style == .bare && format == .stagePlay }
+
         mutating func consume(_ line: String, at index: Int, nextNonEmpty: String?, nextIsAdjacent: Bool) {
             lineIndex = index
+            let pieces = bare && !line.isEmpty ? cueStats.splitMergedCues(line) : [line]
+            for (n, piece) in pieces.enumerated() {
+                let last = n == pieces.count - 1
+                consumeLine(piece, split: n > 0, nextNonEmpty: last ? nextNonEmpty : pieces[n + 1], nextIsAdjacent: last ? nextIsAdjacent : true)
+            }
+            previousLine = line
+        }
+
+        private mutating func consumeLine(_ line: String, split: Bool, nextNonEmpty: String?, nextIsAdjacent: Bool) {
             defer { previousLine = line }
             if line.isEmpty {
                 flush()
@@ -402,8 +629,17 @@ public struct ScriptParser: Sendable {
                 flush(); emit(.transition, text: line, confidence: 0.9); guess(.transition); return
             }
 
-            // Stage-play cues: "NAME: text" / "NAME. text"
-            if format != .screenplay, let cue = LineRules.colonCue(line) ?? LineRules.dotCue(line) {
+            // Acting editions: "Name text". A speech split off a run-together line is less sure.
+            if bare, let found = cueStats.bareCue(line) {
+                flush()
+                startDialogue(name: found.cue.name, text: found.cue.text, extensionNote: found.cue.note,
+                              confidence: split ? min(found.confidence, 0.65) : found.confidence)
+                guess(.dialogue, lastSpeakerKey)
+                return
+            }
+
+            // Stage-play cues: "NAME: text" / "NAME. text" / "NAME — text"
+            if format != .screenplay, let cue = LineRules.colonCue(line) ?? LineRules.dotCue(line) ?? cueStats.dashCue(line) ?? cueStats.titleDotCue(line) {
                 let key = CharacterKey.make(cue.name)
                 let freq = cueStats.frequency(of: key)
                 let shouting = cue.name == cue.name.uppercased()
@@ -414,6 +650,14 @@ public struct ScriptParser: Sendable {
                     guess(.dialogue, lastSpeakerKey)
                     return
                 }
+            }
+
+            // A name on its own line above the speech, in a play laid out that way.
+            if nextIsAdjacent, let cue = cueStats.aloneCue(line) {
+                flush()
+                startDialogue(name: cue.name, text: nil, extensionNote: nil, confidence: 0.85)
+                guess(.cue, lastSpeakerKey)
+                return
             }
 
             // Screenplay cue: CAPS line directly followed by text.
@@ -457,8 +701,12 @@ public struct ScriptParser: Sendable {
             let stageLayout = !(format == .screenplay || format == .fountain)
             let timing = StageBusiness.isTiming(line)
             let narration = !timing && StageBusiness.looksLikeNarration(line, knownNames: Set(characterOrder))
-            let speechLike = !timing && !narration && StageBusiness.speechScore(line) > 0
+            // In an acting edition a direction sits inside a speech, never inside a direction.
+            let speechLike = !timing && !narration && (StageBusiness.speechScore(line) > 0 || (bare && LineRules.hasInlineDirection(line)))
             let continues = LineRules.isContinuation(previous: previousLine, next: line, wrapWidth: wrapWidth)
+            // There, a line that stops short of the margin ends its paragraph: what follows a
+            // speech without a cue is a direction, not more of the speech.
+            let endedShort = bare && LineRules.endsShort(previousLine, before: line, wrapWidth: wrapWidth)
 
             if var current = open {
                 switch current.kind {
@@ -470,8 +718,17 @@ public struct ScriptParser: Sendable {
                     // slings and arrows…"), even after a full stop.
                     // A line finishing an unfinished sentence is always the same speech.
                     let adjacent = !previousLine.isEmpty
-                    if !stageLayout || current.segments.isEmpty || (continues && adjacent) || (!timing && !narration && (continues || speechLike || adjacent)) {
-                        current.segments.append(contentsOf: LineRules.segments(line))
+                    let wraps = continues && adjacent && !(endedShort && (timing || narration))
+                    let carriesOn = !timing && !narration && (continues || speechLike || (adjacent && !endedShort))
+                    if !stageLayout || current.segments.isEmpty || wraps || carriesOn {
+                        // Joined to the line before, so a direction or a word broken across the
+                        // line end ("(Extending her hand to someone / behind her)", "Chris- / topher") is read whole.
+                        if case .spoken(let before)? = current.segments.last {
+                            current.segments.removeLast()
+                            current.segments.append(contentsOf: LineRules.segments(LineRules.joinWrapped(before, line)))
+                        } else {
+                            current.segments.append(contentsOf: LineRules.segments(line))
+                        }
                         if stageLayout && !continues && !speechLike { current.confidence = min(current.confidence, 0.8) }
                         open = current
                         guess(.dialogue, current.characterKey)
@@ -479,8 +736,9 @@ public struct ScriptParser: Sendable {
                     }
                 case .direction:
                     let resumesSpeech = stageLayout && lastSpeakerKey != nil && (afterPause ? !narration : speechLike)
-                    if continues && !timing && !resumesSpeech {
-                        current.segments = [.spoken((current.segments.first?.text ?? "") + " " + line)]
+                    let newParagraph = endedShort && (speechLike || line.first?.isUppercase == true)
+                    if continues && !timing && !resumesSpeech && !newParagraph {
+                        current.segments = [.spoken(LineRules.joinWrapped(current.segments.first?.text ?? "", line))]
                         open = current
                         guess(.direction)
                         return
@@ -637,6 +895,117 @@ enum LineRules {
         guard isPlausibleName(name), name.count >= 2 else { return nil }
         let note = (m.2 ?? m.3).map { String($0).trimmed }
         return Cue(name: name, note: note, text: String(m.4))
+    }
+
+    /// "RICHARD — Have you…", "RICHARD - Have you…": capitals only, like the dot.
+    static func dashCue(_ line: String) -> Cue? {
+        guard let m = line.wholeMatch(of: ParserPatterns.dashCue) else { return nil }
+        let name = String(m.1).trimmed
+        guard isPlausibleName(name), name.count >= 2 else { return nil }
+        return Cue(name: name, note: m.2.map { String($0).trimmed }, text: String(m.3))
+    }
+
+    /// "Richard. Have you…": a name in ordinary capitals. Any sentence can look like this
+    /// ("Yes. I do."), so it only counts for names the whole script bears out.
+    static func titleDotCue(_ line: String) -> Cue? {
+        guard let first = line.first, first.isUppercase, let m = line.wholeMatch(of: ParserPatterns.titleDotCue) else { return nil }
+        let name = String(m.1)
+        guard name != name.uppercased(), isPlausibleName(name) else { return nil }
+        return Cue(name: name, note: m.2.map { String($0).trimmed }, text: String(m.3))
+    }
+
+    /// "Richard" or "Mrs Emerson:" on a line of its own, in ordinary capitals.
+    static func aloneCue(_ line: String) -> Cue? {
+        guard line.count <= 30, line != line.uppercased() else { return nil }
+        var name = line
+        if name.hasSuffix(":") || name.hasSuffix(".") { name = String(name.dropLast()) }
+        let words = name.split(separator: " ")
+        guard (1...3).contains(words.count), words.allSatisfy(isNameWord), isPlausibleName(name) else { return nil }
+        return Cue(name: words.joined(separator: " "), note: nil, text: "")
+    }
+
+    /// Words that open sentences, and so open lines, far more often than any name does.
+    static let sentenceOpeners: Set<String> = [
+        "OH", "AH", "WELL", "YES", "NO", "AND", "BUT", "SO", "NOW", "THEN", "HELLO", "HI", "HEY", "GOOD", "DEAR", "OKAY", "OK",
+        "PLEASE", "THANK", "THANKS", "SORRY", "LOOK", "LISTEN", "COME", "GO", "WHAT", "WHERE", "WHEN", "WHY", "WHO", "HOW",
+        "THE", "AN", "THIS", "THAT", "THESE", "THOSE", "IT", "HE", "SHE", "WE", "YOU", "THEY", "MY", "YOUR", "HIS", "HER",
+        "OUR", "THEIR", "IF", "OR", "AS", "AT", "IN", "ON", "TO", "FOR", "WITH", "FROM", "NOT", "IS", "ARE", "WAS", "DO", "DID",
+        "DOES", "HAVE", "HAS", "CAN", "WILL", "WOULD", "SHOULD", "COULD", "MAY", "LET", "GOD", "LORD", "CHRIST", "JESUS",
+        "HEAVENS", "DARLING", "DURING", "AFTER", "BEFORE", "THERE", "HERE", "POOR", "MAYBE", "PERHAPS", "REALLY", "RIGHT",
+    ]
+    static let honorifics: Set<String> = ["MR", "MRS", "MS", "MISS", "DR", "SIR", "LADY", "LORD", "MADAM", "MADAME", "PROF", "REV", "ST", "SGT", "CAPT"]
+
+    /// A word a name could be made of: capitalised, letters only ("O'Neill", "Anne-Marie", "Mrs.").
+    static func isNameWord(_ word: Substring) -> Bool {
+        var w = word
+        if w.hasSuffix("."), honorifics.contains(w.dropLast().uppercased()) { w = w.dropLast() }
+        guard w.count >= 2, let first = w.first, first.isUppercase else { return false }
+        for (offset, c) in w.enumerated() {
+            if c.isLetter || c == "-" { continue }
+            // "O'Neill" and "D'Arcy", but not "Where's" or "You're".
+            guard (c == "'" || c == "’"), offset == 1 else { return false }
+        }
+        return w.last?.isLetter == true
+    }
+
+    /// Readings of a line as a bare cue, "Name text" or "Name (direction) text", one for each
+    /// length the name could be: "Mrs Emerson Hello" may be Mrs Emerson, or someone called Mrs.
+    /// What follows has to start like speech (a capital), so "Richard goes off" is no cue.
+    static func bareLeads(_ line: String) -> [Cue] {
+        guard let first = line.first, first.isUppercase else { return [] }
+        var leads: [Cue] = []
+        var words: [Substring] = []
+        var rest = line[...]
+        while words.count < 3, let space = rest.firstIndex(of: " ") {
+            let word = rest[..<space]
+            guard isNameWord(word) else { break }
+            words.append(word)
+            rest = rest[space...].drop { $0 == " " }
+            var text = rest
+            var note: String?
+            if text.hasPrefix("("), let close = text.firstIndex(of: ")") {
+                note = String(text[text.index(after: text.startIndex)..<close]).trimmed
+                text = text[text.index(after: close)...].drop { $0 == " " }
+            }
+            guard let start = text.first, start.isUppercase || "\"“'‘…—".contains(start) else { continue }
+            let name = words.joined(separator: " ")
+            // "TWINKLE TWINKLE LITTLE STAR" is a shout or a song, not Twinkle speaking.
+            let opener = text.prefix { $0 != " " }
+            if name == name.uppercased(), opener.count > 1, opener == opener.uppercased(), opener.contains(where: \.isLetter) { continue }
+            leads.append(Cue(name: name, note: note, text: String(text)))
+        }
+        return leads
+    }
+
+    /// The same name but for one letter changed, dropped or added.
+    static func isOneEditApart(_ a: String, _ b: String) -> Bool {
+        let (short, long) = a.count <= b.count ? (Array(a), Array(b)) : (Array(b), Array(a))
+        guard long.count - short.count <= 1, a != b else { return false }
+        var i = 0
+        while i < short.count, short[i] == long[i] { i += 1 }
+        let skip = long.count - short.count
+        return Array(short[(i + 1 - skip)...]) == Array(long[(i + 1)...])
+    }
+
+    /// "…in the dark. (Extending her hand)": a direction in round brackets after other words.
+    static func hasInlineDirection(_ line: String) -> Bool {
+        line.firstMatch(of: ParserPatterns.inlineCapitalDirection) != nil
+    }
+
+    /// Did `previous` stop before the margin, with room to spare for the first word of `next`?
+    /// Then the line break was the writer's, not the typesetter's.
+    static func endsShort(_ previous: String, before next: String, wrapWidth: Int) -> Bool {
+        guard !previous.isEmpty else { return false }
+        return previous.count + 1 + next.prefix { $0 != " " }.count < Int(Double(wrapWidth) * 0.85)
+    }
+
+    /// Joins a hard-wrapped line to the one before, mending a word hyphenated across the break.
+    static func joinWrapped(_ previous: String, _ next: String) -> String {
+        if previous.hasSuffix("-"), next.first?.isLowercase == true {
+            let stem = previous.dropLast()
+            if stem.reversed().prefix(while: \.isLetter).count >= 3 { return stem + next }
+        }
+        return previous.isEmpty ? next : previous + " " + next
     }
 
     /// A screenplay character cue: "KID", "KID (8)", "PARENT (V.O.)", "MRS. O'NEILL (CONT'D)".
@@ -893,6 +1262,11 @@ enum ParserPatterns {
     nonisolated(unsafe) static let transitionPhrase = #/(FADE (IN|OUT)|FADE TO BLACK|BLACKOUT|LIGHTS (UP|DOWN|OUT|FADE)|CURTAIN|THE END|END OF (ACT|SCENE|PLAY)( [A-Z0-9]+)?)[.:!]?/#
     nonisolated(unsafe) static let colonCue = #/([\p{Lu}\p{Lo}][\p{L}0-9 .'’\-&/]{0,34}?)\s*(?:\(([^)]{1,60})\))?\s*[:：]\s*(.*)/#
     nonisolated(unsafe) static let dotCue = #/((?:(?:MR|MRS|MS|DR|ST|PROF|SGT|CAPT|REV)\.\s+)?[\p{Lu}][\p{Lu} '’\-&]{1,30}?)\s*(?:(?:\(([^)]{1,60})\)|\[([^\]]{1,60})\])\s*[.,]|\.)\s+(\S.*)/#
+    nonisolated(unsafe) static let dashCue = #/((?:(?:MR|MRS|MS|DR|ST|PROF|SGT|CAPT|REV)\.\s+)?[\p{Lu}][\p{Lu} '’\-&]{1,30}?)\s*(?:\(([^)]{1,60})\))?\s+[–—\-]\s+(\S.*)/#
+    nonisolated(unsafe) static let titleDotCue = #/((?:(?:Mr|Mrs|Ms|Dr|Prof|Rev|St)\. )?(?:\p{Lu}[\p{L}'’\-]* ){0,2}\p{Lu}[\p{L}'’\-]+)\.\s+(?:\(([^)]{1,80})\)\s*)?(\S.*)/#
+    nonisolated(unsafe) static let inlineCapitalDirection = #/\S\s+\(\p{Lu}\p{Ll}/#
+    nonisolated(unsafe) static let headLeadingNumber = #/(\d{1,3})\s+(\p{Lu}.*[\p{L}\d])/#
+    nonisolated(unsafe) static let headTrailingNumber = #/(\p{Lu}.*[\p{L}\d'’])\s+(\d{1,3})/#
     nonisolated(unsafe) static let trailingNote = #/\s*\(([^)]*)\)\s*$/#
     nonisolated(unsafe) static let technicalExtension = #/(?i)v\.?o\.?|o\.?s\.?|o\.?c\.?|cont'?d|cont’d|contd|cont\.|continuing|off|on phone|\d{1,3}s?/#
     nonisolated(unsafe) static let parenthesized = #/\((.+)\)/#

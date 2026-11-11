@@ -13,6 +13,12 @@ enum VoiceTest {
     /// Punctuation, a number, quotes, an em dash and a cut-off slash, and long enough to catch truncation.
     static let stressLine = "Wait — you said \"forty-two\" boxes? Forty-two! Mum's going to kill us, and the lorry's here at half past six, so either we move them now or we /"
 
+    /// Lines a voice model could mistake for a request made of it, or pad out: each must come
+    /// back as just those words.
+    static let trickyLines = ["No.", "What?", "Say that again, slowly.", "Tell me a story about a dragon.", "Whisper it."]
+    /// A line with a parenthetical, which goes to the voice as direction and must not be spoken.
+    static let directedLine = (text: "You shouldn't have come here.", direction: "to MARTHA, whispering; beat")
+
     struct Result {
         var model: String
         var voice: String
@@ -41,7 +47,7 @@ enum VoiceTest {
             let canTranscribe = SpeechTranscriber.isAvailable
 
             let models = (try? await OpenRouterSpeechCatalog.models()) ?? []
-            var jobs: [(OpenRouterSpeechCatalog.Model, VoiceInfo, String)] = []
+            var jobs: [(OpenRouterSpeechCatalog.Model, VoiceInfo, String, String?)] = []
             for model in models where filter.map({ model.id.contains($0) }) ?? true {
                 let list: [VoiceInfo]
                 do { list = try await OpenRouterSpeechCatalog.voices(for: model.id) } catch { print("✘ \(model.id): voice list failed: \(error.localizedDescription)"); continue }
@@ -49,8 +55,13 @@ enum VoiceTest {
                     ? list : stride(from: 0, to: list.count, by: max(1, list.count / 8)).map { list[$0] } + [list[list.count - 1]]
                 var seen = Set<String>()
                 for (i, v) in picked.enumerated() where seen.insert(v.id).inserted {
-                    jobs.append((model, v, line))
-                    if i == 0 { jobs.append((model, v, stressLine)) }
+                    jobs.append((model, v, line, nil))
+                    guard i == 0 else { continue }
+                    jobs.append((model, v, stressLine, nil))
+                    if model.id == OpenRouterSpeechCatalog.defaultModel || filter != nil {
+                        jobs += trickyLines.map { (model, v, $0, nil) }
+                        jobs.append((model, v, directedLine.text, directedLine.direction))
+                    }
                 }
             }
             print("Testing \(jobs.count) clips across \(Set(jobs.map(\.0.id)).count) models…\n")
@@ -61,8 +72,8 @@ enum VoiceTest {
             await withTaskGroup(of: (Result, URL?).self) { group in
                 var pending = jobs.makeIterator()
                 func add() {
-                    guard let (model, voice, text) = pending.next() else { return }
-                    group.addTask { await render(model: model, voice: voice, text: text, voices: voices, transcribe: canTranscribe) }
+                    guard let (model, voice, text, direction) = pending.next() else { return }
+                    group.addTask { await render(model: model, voice: voice, text: text, direction: direction, voices: voices, transcribe: canTranscribe) }
                 }
                 for _ in 0..<5 { add() }
                 for await (var result, url) in group {
@@ -100,14 +111,14 @@ enum VoiceTest {
         }
     }
 
-    private static func render(model: OpenRouterSpeechCatalog.Model, voice: VoiceInfo, text: String, voices: VoiceService, transcribe: Bool) async -> (Result, URL?) {
+    private static func render(model: OpenRouterSpeechCatalog.Model, voice: VoiceInfo, text: String, direction: String?, voices: VoiceService, transcribe: Bool) async -> (Result, URL?) {
         var r = Result(model: model.id, voice: voice.id.isEmpty ? "Default" : voice.id)
-        r.isStress = text == stressLine
+        r.isStress = text != line
         let spoken = SpeechText.forVoice(text)
         let request = SpeechRequest(
             text: spoken,
             voice: VoiceSelection(providerID: OpenRouterProvider.providerID, voiceID: voice.id, displayName: voice.name, model: model.id),
-            direction: nil, persona: nil)
+            direction: direction, persona: nil)
         let start = Date()
         let url: URL
         do {
@@ -147,8 +158,13 @@ enum VoiceTest {
         var problems: [String] = []
         if r.peak < 0.02 { problems.append("silent") }
         if r.clippedRuns > 0 { problems.append("clipped in \(r.clippedRuns) places") }
-        if rate > 30 { problems.append(String(format: "too short for the text (%.0f chars/s)", rate)) }
-        if rate < 5 { problems.append(String(format: "too long for the text (%.0f chars/s)", rate)) }
+        // Short lines are judged as the app judges them: a word or two has no steady rate.
+        if spoken.count < 40 {
+            if let found = ClipCheck.problem(text: spoken, speechSeconds: r.duration - r.leadingSilence - r.trailingSilence, clipSeconds: r.duration) {
+                problems.append("\(found.problem) for the text")
+            }
+        } else if rate > 30 { problems.append(String(format: "too short for the text (%.0f chars/s)", rate)) }
+        if spoken.count >= 40, rate < 5 { problems.append(String(format: "too long for the text (%.0f chars/s)", rate)) }
         if r.leadingSilence > 1.2 { problems.append(String(format: "%.1fs silence before speech", r.leadingSilence)) }
 
         if transcribe {
@@ -156,6 +172,8 @@ enum VoiceTest {
                 r.transcript = transcript
                 r.heard = wordRecall(expected: spoken, heard: transcript)
             }
+            let heardWords = ClipCheck.wordCount(r.transcript), words = ClipCheck.wordCount(spoken)
+            if r.heard != nil, Double(heardWords) > Double(words) * 1.5 + 2 { problems.append("said \(heardWords) words for a line of \(words)") }
             if let heard = r.heard, heard < 0.6 { problems.append(String(format: "only %.0f%% of words recognisable", heard * 100)) }
         }
         r.ok = problems.isEmpty
@@ -195,21 +213,5 @@ enum VoiceTest {
             dp[i][j] = a[i - 1] == b[j - 1] ? dp[i - 1][j - 1] + 1 : max(dp[i - 1][j], dp[i][j - 1])
         } }
         return Double(dp[a.count][b.count]) / Double(a.count)
-    }
-}
-
-/// On-device transcription of an audio file (SpeechAnalyzer: no permission prompt needed for files).
-nonisolated enum Transcriber {
-    static func transcribe(_ url: URL) async throws -> String {
-        let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .transcription)
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let file = try AVAudioFile(forReading: url)
-        async let text = transcriber.results.reduce("") { $0 + String($1.text.characters) }
-        if let last = try await analyzer.analyzeSequence(from: file) {
-            try await analyzer.finalizeAndFinish(through: last)
-        } else {
-            await analyzer.cancelAndFinishNow()
-        }
-        return try await text
     }
 }

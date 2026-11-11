@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1B23BA5BB203E15435BB3EA0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 10CB29DEECCCDE2DEA23CD6D /* PrivacyInfo.xcprivacy */; };
+		3F668C766ED17A66CD65B6A7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 60FEFB93EC5BA5799A43BC66 /* PrivacyInfo.xcprivacy */; };
 		3FAE18B746B936C206F2E650 /* TourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBA9308C68482137C0301AD /* TourTests.swift */; };
 		47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 564DB33C08A00DA83EBDAD74 /* Assets.xcassets */; };
 		4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */; };
@@ -54,11 +56,13 @@
 
 /* Begin PBXFileReference section */
 		089FFD4E429D9AB16F8920DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		10CB29DEECCCDE2DEA23CD6D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LineLearnerWatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLineTests.swift; sourceTree = "<group>"; };
 		4CBA9308C68482137C0301AD /* TourTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TourTests.swift; sourceTree = "<group>"; };
 		564DB33C08A00DA83EBDAD74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynthesis.h; sourceTree = "<group>"; };
+		60FEFB93EC5BA5799A43BC66 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		723CE2C1DB43391F721E0B43 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
 		8F037E0ECC6217427B40C9FF /* LineLearnerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LineLearnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9EC8F708CD42611FC46100E5 /* LineLearnerWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineLearnerWatchApp.swift; sourceTree = "<group>"; };
@@ -102,6 +106,7 @@
 			children = (
 				089FFD4E429D9AB16F8920DC /* Assets.xcassets */,
 				9EC8F708CD42611FC46100E5 /* LineLearnerWatchApp.swift */,
+				60FEFB93EC5BA5799A43BC66 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Watch;
 			sourceTree = "<group>";
@@ -153,6 +158,7 @@
 			children = (
 				564DB33C08A00DA83EBDAD74 /* Assets.xcassets */,
 				DD15EC59C7CC2EFABE48CC37 /* LineLearnerApp.swift */,
+				10CB29DEECCCDE2DEA23CD6D /* PrivacyInfo.xcprivacy */,
 			);
 			path = LineLearner;
 			sourceTree = "<group>";
@@ -276,6 +282,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EEDF84400E5FDD03A079C854 /* Assets.xcassets in Resources */,
+				3F668C766ED17A66CD65B6A7 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -284,6 +291,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */,
+				1B23BA5BB203E15435BB3EA0 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -58,8 +58,8 @@ targets:
         UIBackgroundModes:
           - audio
         NSMicrophoneUsageDescription: Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.
-        NSSpeechRecognitionUsageDescription: Your speech is transcribed on this iPhone to follow along with your lines and give you feedback.
-        NSCameraUsageDescription: Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this iPhone.
+        NSSpeechRecognitionUsageDescription: Your speech is transcribed on this device to follow along with your lines and give you feedback.
+        NSCameraUsageDescription: Greenroom scans the pages of a paper script so you can rehearse it. The pages are read on this device.
         # Files opened from AirDrop, Files or Mail are copied in and imported (Documents/Inbox).
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
@@ -135,8 +135,9 @@ targets:
         WKApplication: true
         # Perform listens for when you've said your line.
         NSMicrophoneUsageDescription: Greenroom listens for when you've finished saying your line, then carries on with the scene. Nothing you say leaves your watch.
-        # A rehearsal keeps going with your wrist down.
-        WKBackgroundModes: [audio]
+        # A Perform rehearsal (the microphone open) keeps going with your wrist down. watchOS takes
+        # background audio from UIBackgroundModes; WKBackgroundModes is for workout and similar sessions.
+        UIBackgroundModes: [audio]
         WKCompanionAppBundleIdentifier: org.linelearner.LineLearner
   # UI tests, run in the Simulator: `xcodebuild test -scheme LineLearnerApp -destination 'platform=iOS Simulator,name=…'`.
   LineLearnerUITests:

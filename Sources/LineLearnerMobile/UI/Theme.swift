@@ -148,6 +148,14 @@ enum Screen {
         #endif
     }
 
+    /// An iPad can't pair with an Apple Watch, so it doesn't offer the watch app.
+    static var hasAppleWatch: Bool { deviceName == "iPhone" }
+
+    /// What Greenroom Supporter unlocks on this device.
+    static var supporterUnlocks: [Supporter.Unlock] {
+        hasAppleWatch ? Supporter.unlocks : Supporter.unlocksWithoutWatch
+    }
+
     /// Keeps the screen on while rehearsing: you're listening and talking, not touching it.
     static func keepAwake(_ on: Bool) {
         #if os(iOS)

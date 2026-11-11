@@ -24,8 +24,9 @@ final class SpeechListener {
     @ObservationIgnored var usesMicrophone = true
 
     @ObservationIgnored private let engine = AVAudioEngine()
+    /// The microphone's tap is installed and its engine started.
+    @ObservationIgnored private var micOpen = false
     @ObservationIgnored private var activity = VoiceActivity(at: 0)
-    @ObservationIgnored private var session = 0
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }
     var silenceDuration: TimeInterval { activity.silence(at: Self.now) }
@@ -44,25 +45,48 @@ final class SpeechListener {
 
     func start(localeIdentifier: String, contextualStrings: [String]) throws {
         stop()
-        session += 1
         // The chime that says it's your turn is still fading: don't take it for you.
         activity = VoiceActivity(at: Self.now, ignoringFirst: 0.25)
+        activityHeldUntil = 0
         heardSpeech = false
         voiced = 0
-        if usesMicrophone {
-            try AudioSession.activate()
-            let input = engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0 else { throw ListenerError.noMicrophone }
-            let currentSession = session
-            input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.makeTap { [weak self] db, seconds in
-                Task { @MainActor in self?.handleLevel(db, lasting: seconds, session: currentSession) }
-            })
-            engine.prepare()
-            try engine.start()
-        }
+        try openMicrophone()
         isListening = true
+    }
+
+    /// Whether the microphone is on (if only between lines, its levels ignored).
+    var isMicrophoneOpen: Bool { usesMicrophone && micOpen && engine.isRunning }
+
+    /// Turns the microphone on for a whole Perform run, and leaves it on between your lines: with
+    /// your wrist down the app is in the background, where it can keep the microphone on but not
+    /// turn it on. Does nothing if it's on.
+    func openMicrophone() throws {
+        guard usesMicrophone, !isMicrophoneOpen else { return }
+        try AudioSession.activate()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0 else { throw ListenerError.noMicrophone }
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.makeTap { [weak self] db, seconds in
+            Task { @MainActor in self?.handleLevel(db, lasting: seconds) }
+        })
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+        micOpen = true
+    }
+
+    /// Turns the microphone off: the run is paused or over.
+    func closeMicrophone() {
+        stop()
+        guard usesMicrophone, micOpen else { return }
+        micOpen = false
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
     }
 
     /// Moves on to your next line without closing the microphone.
@@ -75,18 +99,26 @@ final class SpeechListener {
     func flush() {}
     func settle() async {}
 
+    /// Ends the line. The microphone stays on (see `openMicrophone`).
     func stop() {
         guard isListening else { return }
-        if usesMicrophone {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
         isListening = false
         level = 0
     }
 
-    private func handleLevel(_ db: Float, lasting seconds: Double, session: Int) {
-        guard session == self.session, isListening else { return }
+    /// Until then (in uptime), sound isn't taken for your voice: the cast's line is still playing, or the chime.
+    @ObservationIgnored private var activityHeldUntil = 0.0
+
+    func holdActivity(until date: Date) {
+        activityHeldUntil = max(activityHeldUntil, Self.now + date.timeIntervalSinceNow)
+    }
+
+    private func handleLevel(_ db: Float, lasting seconds: Double) {
+        guard isListening else { return }
+        guard Self.now >= activityHeldUntil else {
+            level = VoiceActivity.meter(db)
+            return
+        }
         activity.hear(level: db, at: Self.now - seconds, lasting: seconds)
         if heardSpeech != activity.heardSpeech { heardSpeech = activity.heardSpeech }
         voiced = activity.voiced

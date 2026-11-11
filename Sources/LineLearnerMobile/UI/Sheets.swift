@@ -203,6 +203,13 @@ struct SettingsSheet: View {
                             Image(systemName: "questionmark.circle").foregroundStyle(.tint)
                         }
                     }
+                    NavigationLink { PrivacyView() } label: {
+                        Label {
+                            Text("Privacy")
+                        } icon: {
+                            Image(systemName: "hand.raised").foregroundStyle(.tint)
+                        }
+                    }
                 }
                 // Looks and supporting the app: apart from how rehearsals run, so last.
                 Section {
@@ -225,7 +232,7 @@ struct SettingsSheet: View {
                     }
                 } footer: {
                     if !model.supporter.isSupporter {
-                        Text("Unlocks the Apple Watch app and three themes. \(Supporter.oneTime)")
+                        Text("Unlocks \(Screen.hasAppleWatch ? "the Apple Watch app and " : "")three themes. \(Supporter.oneTime)")
                     }
                 }
             }

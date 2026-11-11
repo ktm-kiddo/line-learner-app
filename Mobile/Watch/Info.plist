@@ -24,12 +24,12 @@
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Greenroom listens for when you've finished saying your line, then carries on with the scene. Nothing you say leaves your watch.</string>
-	<key>WKApplication</key>
-	<true/>
-	<key>WKBackgroundModes</key>
+	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
 	</array>
+	<key>WKApplication</key>
+	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>org.linelearner.LineLearner</string>
 </dict>

@@ -16,16 +16,23 @@ public final class Supporter {
         public var id: String { title }
     }
 
+    public static let watchApp = Unlock(symbol: "applewatch", title: "The Apple Watch app")
+
     public static let unlocks: [Unlock] = [
-        Unlock(symbol: "applewatch", title: "The Apple Watch app"),
+        watchApp,
         Unlock(symbol: "lightbulb.max", title: "Ghost Light theme"),
         Unlock(symbol: "book.closed", title: "Prompt Book theme"),
         Unlock(symbol: "theatermasks", title: "Curtain Up theme"),
-        Unlock(symbol: "heart.fill", title: "Support ongoing development"),
     ]
+
+    /// What it unlocks on an iPad, which can't pair with an Apple Watch: the themes alone.
+    public static let unlocksWithoutWatch = unlocks.filter { $0.id != watchApp.id }
 
     /// Said wherever the price is, so nobody takes it for a subscription.
     public static let oneTime = "One-time purchase. No subscription."
+
+    /// Said under what it unlocks, before it's bought: it isn't content, so it isn't in the list.
+    public static let everythingElseIsFree = "Everything else in Greenroom is free. Buying it also supports Greenroom's ongoing development."
 
     /// The non-consumable in-app purchase, as set up in App Store Connect (and, for running from
     /// Xcode, in Mobile/Supporter.storekit).
@@ -37,12 +44,16 @@ public final class Supporter {
     /// The purchase and its price in the local currency, once the App Store has answered.
     public private(set) var product: Product?
     public private(set) var isLoading = false
+    /// The App Store didn't answer when asked for the purchase (offline, say): `load()` asks again.
+    public private(set) var isUnavailable = false
     public private(set) var isPurchasing = false
     /// Why a purchase or restore didn't go through, to show.
     public var problem: String?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let connectsToStore: Bool
+    /// Decided by `LL_SUPPORTER` for testing: the App Store isn't asked whether it's owned.
+    @ObservationIgnored private var isForced = false
     @ObservationIgnored private var updates: Task<Void, Never>?
 
     /// Only the app's own model talks to the App Store; tests don't.
@@ -55,6 +66,7 @@ public final class Supporter {
         // app (`LL_SUPPORTER=1 swift run`): decides it, without the App Store.
         if let forced = ProcessInfo.processInfo.environment["LL_SUPPORTER"] {
             isSupporter = forced == "1"
+            isForced = true
             return
         }
         #endif
@@ -69,12 +81,14 @@ public final class Supporter {
         Task { await refresh() }
     }
 
-    /// Fetches the purchase and its price, if they haven't been yet.
+    /// Fetches the purchase and its price, if they haven't been yet (or asks again, after the
+    /// App Store couldn't be reached).
     public func load() async {
         guard connectsToStore, product == nil, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         product = try? await Product.products(for: [Self.productID]).first
+        isUnavailable = product == nil
     }
 
     public func buy() async {
@@ -115,7 +129,10 @@ public final class Supporter {
         }
     }
 
-    private func refresh() async {
+    /// Asks the App Store what's owned, as the app comes back on screen: a purchase made on
+    /// another device (the watch, say) or a refund shows without waiting to be told.
+    public func refresh() async {
+        guard connectsToStore, !isForced else { return }
         var owned = false
         for await entitlement in Transaction.currentEntitlements {
             if case .verified(let transaction) = entitlement, transaction.productID == Self.productID, transaction.revocationDate == nil {

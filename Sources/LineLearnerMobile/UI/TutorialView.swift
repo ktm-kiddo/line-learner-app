@@ -7,7 +7,7 @@ struct TutorialView: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var page = 0
-    private let pages = Tutorial.pages(for: .iPhone)
+    private let pages = Tutorial.pages(for: Screen.hasAppleWatch ? .iPhone : .iPad)
 
     var body: some View {
         let isLast = page == pages.count - 1

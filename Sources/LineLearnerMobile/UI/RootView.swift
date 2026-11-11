@@ -7,6 +7,7 @@ import LineLearnerCore
 /// Files opened from AirDrop, Files or Mail arrive through `onOpenURL` and are imported.
 public struct LineLearnerRootView: View {
     @State private var model = PhoneModel.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     public init() {}
 
@@ -40,6 +41,10 @@ public struct LineLearnerRootView: View {
             TutorialView().environment(model).themed(model.theme)
         }
         .task { model.welcomeIfFresh() }
+        // Back on screen: Greenroom Supporter may have been bought on the watch (or refunded) meanwhile.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.supporter.refresh() } }
+        }
         .alert(model.notice?.title ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }),
                presenting: model.notice) { _ in
             Button("OK") {}

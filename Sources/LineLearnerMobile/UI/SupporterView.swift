@@ -19,12 +19,12 @@ struct SupporterSections: View {
     var body: some View {
         @Bindable var supporter = model.supporter
         Section {
-            ForEach(Supporter.unlocks) { UnlockRow($0, unlocked: supporter.isSupporter) }
+            ForEach(Screen.supporterUnlocks) { UnlockRow($0, unlocked: supporter.isSupporter) }
         } header: {
             Text(supporter.isSupporter ? "Unlocked — thank you!" : "Greenroom Supporter unlocks")
         } footer: {
             if !supporter.isSupporter {
-                Text("Everything else in Greenroom is free.")
+                Text(Supporter.everythingElseIsFree)
             }
         }
         .task { await supporter.load() }
@@ -56,11 +56,14 @@ struct SupporterSections: View {
                     .contentShape(Rectangle())
                 }
                 .disabled(supporter.product == nil || supporter.isPurchasing)
+                if supporter.isUnavailable, !supporter.isLoading {
+                    Button("Try Again") { Task { await supporter.load() } }
+                }
                 Button("Restore Purchase") { Task { await supporter.restore() } }
                     .disabled(supporter.isPurchasing)
             } footer: {
-                if supporter.product == nil, !supporter.isLoading {
-                    Text("The App Store can't be reached at the moment. Try again later.")
+                if supporter.isUnavailable, !supporter.isLoading {
+                    Text("The App Store can't be reached at the moment. Check your connection, then try again.")
                 } else {
                     Text("\(Supporter.oneTime) Pay once and it's yours for good, on all your devices.")
                 }
