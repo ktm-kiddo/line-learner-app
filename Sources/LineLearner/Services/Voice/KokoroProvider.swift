@@ -5,8 +5,7 @@ import LineLearnerCore
 
 /// Kokoro-82M, run on this Mac by the app's own engine (see `KokoroEngine`). Free, private, offline.
 ///
-/// Speed is rendered in natively (Kokoro's own speaking rate sounds better than stretching),
-/// and pitch is applied afterwards like Apple voices: set by hand in the Cast panel, or by casting
+/// Pitch is applied afterwards like Apple voices: set by hand in the Cast panel, or by casting
 /// to tell apart characters who have to share a voice.
 nonisolated struct KokoroProvider: SpeechProvider {
     static let providerID = KokoroVoices.providerID
@@ -29,12 +28,12 @@ nonisolated struct KokoroProvider: SpeechProvider {
         let voice = request.voice
         guard KokoroVoices.voice(voice.voiceID) != nil else { throw KokoroError.unknownVoice(voice.voiceID) }
         if abs(voice.pitch - 1) < 0.01 {
-            try await KokoroEngine.shared.render(request.text, voice: voice.voiceID, speed: voice.rate, to: url)
+            try await KokoroEngine.shared.render(request.text, voice: voice.voiceID, to: url)
         } else {
             let plain = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".caf")
             defer { try? FileManager.default.removeItem(at: plain) }
             // Uncompressed: it's only a step on the way, so the clip is encoded once.
-            try await KokoroEngine.shared.render(request.text, voice: voice.voiceID, speed: voice.rate, to: plain, compressed: false)
+            try await KokoroEngine.shared.render(request.text, voice: voice.voiceID, to: plain, compressed: false)
             try await AudioEffects.convert(plain, to: url, pitch: voice.pitch)
         }
     }

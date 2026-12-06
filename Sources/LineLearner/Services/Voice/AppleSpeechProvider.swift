@@ -123,8 +123,7 @@ nonisolated struct AppleSpeechProvider: SpeechProvider {
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "The voice “\(request.voice.displayName)” isn't on this Mac any more. Press Cast, or pick another voice."])
         }
         utterance.voice = voice
-        let base = AVSpeechUtteranceDefaultSpeechRate
-        utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, base * Float(request.voice.rate)))
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         utterance.pitchMultiplier = Float(min(2, max(0.5, request.voice.pitch)))
         utterance.postUtteranceDelay = 0
         try await AppleRenderJob(utterance: utterance, url: url).run()
@@ -195,7 +194,6 @@ private final class SiriRenderJob: NSObject, NSSpeechSynthesizerDelegate {
         guard let synth = NSSpeechSynthesizer(voice: NSSpeechSynthesizer.VoiceName(rawValue: request.voice.voiceID)) else {
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "That Siri voice isn't downloaded. Add it in System Settings → Accessibility → Spoken Content."])
         }
-        synth.rate = synth.rate * Float(min(2, max(0.5, request.voice.rate)))
         synth.delegate = self
         synthesizer = synth
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in

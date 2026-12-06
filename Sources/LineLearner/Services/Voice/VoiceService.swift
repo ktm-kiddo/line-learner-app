@@ -250,7 +250,7 @@ final class VoiceService {
     /// Warm the cache for upcoming lines without blocking.
     func prefetch(_ requests: [SpeechRequest], speed: Double = 1) {
         for request in requests {
-            let rate = speed * request.playbackRate
+            let rate = speed
             guard cachedURL(for: request) == nil || abs(rate - 1) > 0.01 else { continue }
             Task {
                 guard let url = try? await clip(for: request) else { return }

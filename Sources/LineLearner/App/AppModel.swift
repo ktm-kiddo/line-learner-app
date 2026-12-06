@@ -383,7 +383,16 @@ final class AppModel {
         if let existing = script.characters.first(where: { CharacterKey.make($0.name) == key || $0.aliases.contains { CharacterKey.make($0) == key } }) {
             return existing.id
         }
-        let role = Role(name: name.uppercased(), colorIndex: (script.characters.map(\.colorIndex).max() ?? -1) + 1)
+        // "MARY & JOHN": the two of them in unison, each their own character, not a new one.
+        let parts = CharacterKey.groupParts(key)
+        if parts.count >= 2, !CharacterKey.chorusNames.contains(key), parts.allSatisfy(CharacterKey.looksLikeName) {
+            let members = parts.compactMap { character(named: $0, in: scriptID) }
+            var speaker: UUID?
+            update(scriptID) { speaker = $0.speaker(saying: members) }
+            return speaker
+        }
+        var role = Role(name: name.uppercased(), colorIndex: (script.characters.map(\.colorIndex).max() ?? -1) + 1)
+        role.isChorus = CharacterKey.chorusNames.contains(key)
         update(scriptID) { $0.characters.append(role) }
         Task {
             guard var copy = store.script(scriptID) else { return }
@@ -414,7 +423,7 @@ final class AppModel {
             do {
                 let request = SpeechRequest(text: SpeechText.forVoice(text), voice: BreezeProvider.personal(voice, owner: role?.id.uuidString ?? "sample"),
                                             direction: nil, persona: role.map { VoiceCasting.persona(for: $0, voice: voice) })
-                let url = try await voices.playable(try await voices.clip(for: request), rate: request.playbackRate)
+                let url = try await voices.playable(try await voices.clip(for: request), rate: 1)
                 try await previewPlayer.play([url])
             } catch is CancellationError {
             } catch {

@@ -34,7 +34,7 @@ enum KokoroTest {
                 let url = out.appendingPathComponent("\(i).caf")
                 let start = Date()
                 do {
-                    try await KokoroEngine.shared.render(line, voice: i.isMultiple(of: 2) ? "af_heart" : "bm_george", speed: 1, to: url, model: model)
+                    try await KokoroEngine.shared.render(line, voice: i.isMultiple(of: 2) ? "af_heart" : "bm_george", to: url, model: model)
                 } catch {
                     print("failed: \(error.localizedDescription)"); exit(1)
                 }
@@ -121,14 +121,8 @@ enum KokoroTest {
                     check(false, "\(voice) failed: \(error.localizedDescription)")
                 }
             }
-            var fast = SpeechRequest(text: line, voice: VoiceSelection(providerID: KokoroProvider.providerID, voiceID: "af_heart", displayName: "Heart", rate: 1.3),
+            var fast = SpeechRequest(text: line, voice: VoiceSelection(providerID: KokoroProvider.providerID, voiceID: "af_heart", displayName: "Heart"),
                                      direction: nil, persona: nil)
-            check(fast.rendersSpeed && fast.playbackRate == 1, "speed is rendered by Kokoro itself")
-            let fastURL = out.appendingPathComponent("fast.caf")
-            try? await provider.synthesize(fast, to: fastURL)
-            let fastDuration = ClipPlayer.duration(of: fastURL)
-            check(fastDuration > 0 && fastDuration < normal * 0.85, String(format: "1.3× speed: %.1fs → %.1fs", normal, fastDuration))
-            fast.voice.rate = 1
             fast.voice.pitch = 1.3
             let pitchURL = out.appendingPathComponent("pitch.caf")
             try? await provider.synthesize(fast, to: pitchURL)

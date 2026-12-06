@@ -115,7 +115,7 @@ enum SnapshotRunner {
                 let texts = ["Talk?", "About what?", "Anything. The weather. Dad.", "I know. I heard it."]
                 let sequentialVoice = VoiceSelection(providerID: AppleSpeechProvider.providerID, voiceID: apple.id, displayName: apple.name)
                 var concurrentVoice = sequentialVoice
-                concurrentVoice.rate = 1.01 // distinct cache keys, same sound
+                concurrentVoice.pitch = 1.01 // distinct cache keys, same sound
                 var sequential: [Double] = []
                 for t in texts {
                     let url = try? await model.voices.clip(for: SpeechRequest(text: t, voice: sequentialVoice, direction: nil, persona: nil))
@@ -220,15 +220,6 @@ enum SnapshotRunner {
                 _ = try await model.voices.clip(for: request)
                 check(Date().timeIntervalSince(again) < 0.05, "second request served from cache")
 
-                // Cloud voices keep one render at any speed; the speed is applied afterwards.
-                var cloud = request
-                cloud.voice = VoiceSelection(providerID: OpenRouterProvider.providerID, voiceID: "Kore", displayName: "Kore", rate: 1)
-                var faster = cloud
-                faster.voice.rate = 1.5
-                check(cloud.cacheKey == faster.cacheKey && faster.playbackRate == 1.5, "cloud voice speed doesn't change the cache key")
-                var appleFaster = request
-                appleFaster.voice.rate = 1.5
-                check(appleFaster.cacheKey != request.cacheKey && appleFaster.playbackRate == 1, "Apple voice speed is rendered in")
                 let sped = FileManager.default.temporaryDirectory.appendingPathComponent("ll-speed-\(UUID().uuidString).caf")
                 defer { try? FileManager.default.removeItem(at: sped) }
                 try await AudioEffects.convert(url, to: sped, pitch: 1, rate: 1.5)

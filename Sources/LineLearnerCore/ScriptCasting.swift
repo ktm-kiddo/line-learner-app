@@ -85,12 +85,12 @@ public enum ScriptCasting {
             return sa < sb
         }
         let narrator = narratorVoice.map {
-            VoiceSelection(providerID: providerID, voiceID: $0.id, displayName: $0.name, model: model, rate: 1.08, pitch: 1)
+            VoiceSelection(providerID: providerID, voiceID: $0.id, displayName: $0.name, model: model, pitch: 1)
         }
         return Result(voices: result, narrator: narrator)
     }
 
-    /// A voice as one character would have it: as it is, at its own pitch and speed. Age and
+    /// A voice as one character would have it: as it is, at its own pitch. Age and
     /// the casting note choose the voice; they don't bend it (shifting a voice to sound like a
     /// child or an old man only made it sound processed). The one change: a voice shared because
     /// the cast outnumbers the voices is pitched a little apart for each extra character who has

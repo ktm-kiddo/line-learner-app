@@ -63,7 +63,7 @@ extension VoiceService {
             let requests = requests(for: who, text: text, direction: direction, in: script)
             let urls = requests.compactMap(cachedURL)
             guard !requests.isEmpty, urls.count == requests.count else { continue }
-            let clips = zip(urls, requests).map { ClipIndex.Clip(file: $0.lastPathComponent, rate: $1.playbackRate) }
+            let clips = urls.map { ClipIndex.Clip(file: $0.lastPathComponent) }
             entries.append(ClipIndex.Entry(speaker: ClipIndex.speakerKey(who), text: text, direction: direction, clips: clips))
             files += urls
         }

@@ -214,7 +214,7 @@ struct AuditionView: View {
         guard let roleID else {
             // The narrator: every voice as it is, the one they have first.
             let all = KokoroVoices.all.sorted { $0.quality > $1.quality }.map {
-                VoiceSelection(providerID: KokoroVoices.providerID, voiceID: $0.id, displayName: $0.name, rate: 1.08)
+                VoiceSelection(providerID: KokoroVoices.providerID, voiceID: $0.id, displayName: $0.name)
             }
             let others = all.filter { $0.voiceID != current?.voiceID }
             return [current].compactMap { $0 } + (showingAll ? others : Array(others.prefix(3)))

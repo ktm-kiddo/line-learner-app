@@ -219,7 +219,7 @@ enum AudioExporter {
                 for (n, request) in requests.enumerated() {
                     // Speed is applied offline in top quality, sharing the copies rehearsals use;
                     // cloud voices' own speed rides along with it, as at playback.
-                    let url = try await voices.playable(try await voices.clip(for: request), rate: request.playbackRate * speed)
+                    let url = try await voices.playable(try await voices.clip(for: request), rate: speed)
                     let pan: Float = switch who {
                     case .narrator: 0
                     // An ensemble spreads its voices around the group's place.

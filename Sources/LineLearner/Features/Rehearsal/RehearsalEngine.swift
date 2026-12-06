@@ -326,11 +326,9 @@ final class RehearsalEngine {
         guard !requests.isEmpty else { return }
         if requests.contains(where: { voices.cachedURL(for: $0) == nil }) { phase = .preparing }
         var urls: [URL] = []
-        var rates: [Double] = []
         for request in requests {
             do {
                 urls.append(try await voices.clip(for: request))
-                rates.append(request.playbackRate)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -341,12 +339,11 @@ final class RehearsalEngine {
                 var fallback = request
                 fallback.voice = VoiceSelection(providerID: AppleSpeechProvider.providerID, voiceID: apple?.id ?? "", displayName: apple?.name ?? "Apple")
                 urls.append(try await voices.clip(for: fallback))
-                rates.append(fallback.playbackRate)
             }
         }
         // Speed changes are made offline in top quality; playback itself never stretches audio.
         var playable: [URL] = []
-        for (url, rate) in zip(urls, rates) { playable.append(try await voices.playable(url, rate: rate * settings.playbackRate)) }
+        for url in urls { playable.append(try await voices.playable(url, rate: settings.playbackRate)) }
         try Task.checkCancellation()
         phase = .speaking
         try await player.play(playable)

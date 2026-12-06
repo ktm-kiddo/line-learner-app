@@ -62,7 +62,6 @@ public final class KokoroEngine: @unchecked Sendable {
     private struct Job {
         var text: String
         var speaker: KokoroVoice
-        var speed: Double
         var url: URL
         var model: URL
         var compressed: Bool
@@ -82,13 +81,12 @@ public final class KokoroEngine: @unchecked Sendable {
     /// Under `lock`: what's waiting, by priority (`Priority.rawValue`), each in the order asked.
     private var queues: [[Job]] = [[], [], []]
 
-    /// Renders a line to a mono CAF file at `url` (written whole, or not at all). `speed` is
-    /// Kokoro's own speaking rate (better than stretching the audio afterwards). Lines render one
+    /// Renders a line to a mono CAF file at `url` (written whole, or not at all). Lines render one
     /// at a time, sooner ones first (see `Priority`). Asking for a file that's already waiting
     /// joins that render rather than adding another, and moves it up if it's wanted sooner. The file is a
     /// compressed clip (`ClipEncoding`), or, with `compressed` false, uncompressed: for a file
     /// that's only a step on the way to another (pitch-shifted), so it isn't encoded twice.
-    public func render(_ text: String, voice: String, speed: Double, to url: URL, priority: Priority = .now, compressed: Bool = true,
+    public func render(_ text: String, voice: String, to url: URL, priority: Priority = .now, compressed: Bool = true,
                        model: URL = KokoroModel.installed?.folder ?? KokoroModel.standard.folder) async throws {
         guard let speaker = KokoroVoices.voice(voice) else { throw KokoroError.unknownVoice(voice) }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -97,7 +95,7 @@ public final class KokoroEngine: @unchecked Sendable {
                     queues[q][i].waiting.append(continuation)
                     if priority.rawValue < q { queues[priority.rawValue].append(queues[q].remove(at: i)) }
                 } else {
-                    queues[priority.rawValue].append(Job(text: text, speaker: speaker, speed: speed, url: url, model: model,
+                    queues[priority.rawValue].append(Job(text: text, speaker: speaker, url: url, model: model,
                                                          compressed: compressed, waiting: [continuation]))
                 }
             }
@@ -144,7 +142,7 @@ public final class KokoroEngine: @unchecked Sendable {
             defer { try? FileManager.default.removeItem(at: temp) }
             // Made already, by a render that was dropped from the list as it finished.
             if FileManager.default.fileExists(atPath: job.url.path) { return }
-            try generate(job.text, speaker: job.speaker, speed: job.speed, to: temp, model: job.model, compressed: job.compressed)
+            try generate(job.text, speaker: job.speaker, to: temp, model: job.model, compressed: job.compressed)
             try? FileManager.default.removeItem(at: job.url)
             try FileManager.default.moveItem(at: temp, to: job.url)
         }
@@ -165,7 +163,7 @@ public final class KokoroEngine: @unchecked Sendable {
         }
     }
 
-    private func generate(_ text: String, speaker: KokoroVoice, speed: Double, to url: URL, model: URL, compressed: Bool) throws {
+    private func generate(_ text: String, speaker: KokoroVoice, to url: URL, model: URL, compressed: Bool) throws {
         let tts = try load(model)
         lastUse = Date()
         defer { scheduleUnload() }
@@ -174,7 +172,6 @@ public final class KokoroEngine: @unchecked Sendable {
         let audio: UnsafePointer<SherpaOnnxGeneratedAudio>? = extra.withCString { extraPointer in
             var config = SherpaOnnxGenerationConfig()
             config.silence_scale = 0.2
-            config.speed = Float(max(0.5, min(2, speed)))
             config.sid = speaker.speakerID
             config.num_steps = 0
             config.extra = extra.isEmpty ? nil : extraPointer

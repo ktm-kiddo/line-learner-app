@@ -154,7 +154,7 @@ struct PackageImportTests {
         let narration = voices.parts(for: .narrator, text: "The lights fade.", direction: nil, in: script)
         switch narration.first?.source {
         case .device(let text, _): #expect(!voices.hasKokoro && text == "The lights fade.")
-        case .kokoro(let text, _, _, _): #expect(voices.hasKokoro && text == "The lights fade.")
+        case .kokoro(let text, _, _): #expect(voices.hasKokoro && text == "The lights fade.")
         default: Issue.record("expected a voice of this device's")
         }
         #expect(voices.parts(for: .narrator, text: "//", direction: nil, in: script).isEmpty)

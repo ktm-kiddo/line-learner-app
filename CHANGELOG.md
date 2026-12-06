@@ -22,6 +22,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Removed
 
+- The per-character Speed slider (Mac Cast panel). Voices are no longer given a speed at all:
+  Kokoro, Apple and Siri voices speak at their natural rate. The rehearsal speed menu still
+  changes playback afterwards. Speeds saved on characters are ignored.
 - The Ghost Light and Curtain Up themes. Anyone using one moves to the nearest theme left:
   Ghost Light to Prompt Book, Curtain Up to Playbill, still in dark if that's how it looked.
 - From a line's menu (Mac): Rehearse This Scene, Rehearse This Act and Merge with Previous,

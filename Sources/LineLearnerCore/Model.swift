@@ -79,6 +79,33 @@ public struct Script: Codable, Identifiable, Hashable, Sendable {
         return !c.groupMemberIDs.isEmpty && !characterIDs.isDisjoint(with: c.groupMemberIDs)
     }
 
+    /// Who says a line given to `id`: the members of a group cue ("KID & PARENT"), else just them.
+    public func speakers(of id: UUID?) -> [UUID] {
+        guard let id else { return [] }
+        if let members = character(id)?.groupMemberIDs, !members.isEmpty { return members }
+        return [id]
+    }
+
+    /// The speaker to give a line said by `ids` in unison: one of them alone, or the group cue made
+    /// of exactly them, added (named "MARY, JOHN & SUE") if the script doesn't have one yet. The
+    /// group isn't a character of its own: it's hidden from the cast and speaks with its members' voices.
+    public mutating func speaker(saying ids: [UUID]) -> UUID? {
+        var members: [UUID] = []
+        for id in ids.flatMap({ speakers(of: $0) }) where !members.contains(id) && character(id)?.isIndividual == true {
+            members.append(id)
+        }
+        guard members.count > 1 else { return members.first ?? ids.first }
+        if let existing = characters.first(where: { !$0.groupMemberIDs.isEmpty && Set($0.groupMemberIDs) == Set(members) }) {
+            return existing.id
+        }
+        let names = members.compactMap { character($0)?.name }
+        var group = Role(name: names.dropLast().joined(separator: ", ") + " & " + names.last!,
+                         colorIndex: character(members[0])?.colorIndex ?? 0)
+        group.groupMemberIDs = members
+        characters.append(group)
+        return group.id
+    }
+
     public func lineCount(for characterID: UUID) -> Int {
         blocks.lazy.filter { $0.kind == .dialogue && $0.characterID == characterID }.count
     }
@@ -325,17 +352,14 @@ public struct VoiceSelection: Codable, Hashable, Sendable {
     public var displayName: String
     /// Provider model, when the provider has several (e.g. "openai/gpt-4o-mini-tts").
     public var model: String?
-    /// 0.5...2.0 multiplier on natural speed.
-    public var rate: Double
     /// 0.5...2.0 (Apple voices only).
     public var pitch: Double
 
-    public init(providerID: String, voiceID: String, displayName: String, model: String? = nil, rate: Double = 1, pitch: Double = 1) {
+    public init(providerID: String, voiceID: String, displayName: String, model: String? = nil, pitch: Double = 1) {
         self.providerID = providerID
         self.voiceID = voiceID
         self.displayName = displayName
         self.model = model
-        self.rate = rate
         self.pitch = pitch
     }
 }
@@ -399,7 +423,6 @@ extension VoiceSelection {
         voiceID = try c.decodeIfPresent(String.self, forKey: .voiceID) ?? ""
         displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? voiceID
         model = try c.decodeIfPresent(String.self, forKey: .model)
-        rate = try c.decodeIfPresent(Double.self, forKey: .rate) ?? 1
         pitch = try c.decodeIfPresent(Double.self, forKey: .pitch) ?? 1
     }
 }

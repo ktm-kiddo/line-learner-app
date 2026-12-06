@@ -22,23 +22,15 @@ nonisolated struct SpeechRequest: Hashable, Sendable {
     /// Who is speaking ("anxious 8-year-old boy"), for providers that take instructions.
     var persona: String?
 
-    /// Speed is rendered into the audio only for on-device voices, where re-rendering is free and
-    /// the synthesiser's own speaking rate sounds most natural. Cloud voices render at normal speed
-    /// and are sped up at playback, so moving a speed slider never costs money or discards audio.
-    var rendersSpeed: Bool { [AppleSpeechProvider.providerID, KokoroProvider.providerID, KokoroProvider.legacyProviderID].contains(voice.providerID) }
     /// Made on this Mac (Apple, Kokoro, a recording): free, and limited by this Mac's CPU.
     var isOnDevice: Bool {
         [AppleSpeechProvider.providerID, KokoroProvider.providerID, KokoroProvider.legacyProviderID, BreezeProvider.providerID, RecordingProvider.providerID]
             .contains(voice.providerID)
     }
-    /// The speed baked into the rendered file.
-    var renderedRate: Double { rendersSpeed ? voice.rate : 1 }
-    /// The speed to apply on top of the file when playing or exporting it.
-    var playbackRate: Double { rendersSpeed ? 1 : voice.rate }
 
     /// Stable identity for the audio cache. Anything that changes the rendered sound must be in here.
     var cacheKey: String {
-        [voice.providerID, voice.model ?? "", voice.voiceID, String(format: "%.2f", renderedRate), String(format: "%.2f", voice.pitch),
+        [voice.providerID, voice.model ?? "", voice.voiceID, "1.00", String(format: "%.2f", voice.pitch),
          direction ?? "", persona ?? "", text].joined(separator: "\u{1F}")
     }
 }

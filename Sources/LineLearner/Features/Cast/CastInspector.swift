@@ -33,7 +33,8 @@ struct CastInspector: View {
     }
 
     private var sortedCast: [Role] {
-        script.characters.sorted {
+        // A line said together belongs to its speakers: the group behind it isn't a character.
+        script.characters.filter { $0.groupMemberIDs.isEmpty }.sorted {
             let a = script.myCharacterIDs.contains($0.id), b = script.myCharacterIDs.contains($1.id)
             if a != b { return a }
             return script.lineCount(for: $0.id) > script.lineCount(for: $1.id)
@@ -44,7 +45,7 @@ struct CastInspector: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Cast").font(.title2.bold())
             let lines = script.blocks.filter { $0.kind == .dialogue }.count
-            Text("\(counted(script.characters.count, "character")) · \(counted(lines, "line")) · \(counted(script.sceneCount, "scene"))")
+            Text("\(counted(script.characters.filter(\.isIndividual).count, "character")) · \(counted(lines, "line")) · \(counted(script.sceneCount, "scene"))")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -201,10 +202,6 @@ private struct CastRow: View {
             }
             .labelsHidden()
             if let voice = role.voice {
-                LabeledContent("Speed") {
-                    Slider(value: binding.rate, in: 0.6...1.6)
-                    Text(String(format: "%.2f×", voice.rate)).monospacedDigit().font(.caption).frame(width: 42)
-                }
                 if model.voices.provider(voice.providerID).supportsPitch {
                     LabeledContent("Pitch") {
                         Slider(value: binding.pitch, in: 0.6...1.6)
@@ -225,7 +222,7 @@ private struct CastRow: View {
             .disabled(script.lineCount(for: role.id) == 0)
             .help("Record your own takes of \(role.displayName)'s lines, to play instead of the voice")
             Menu("Merge into…") {
-                ForEach(script.characters.filter { $0.id != role.id }) { other in
+                ForEach(script.characters.filter { $0.id != role.id && $0.groupMemberIDs.isEmpty }) { other in
                     Button(other.displayName) { mergeTarget = other }
                 }
             }
@@ -272,9 +269,6 @@ private struct RoleBinding {
     }
     var gender: Binding<Gender> { Binding(get: { get(\.gender, .unknown) }, set: { v in set { $0.gender = v } }) }
     var age: Binding<AgeGroup> { Binding(get: { get(\.age, .unknown) }, set: { v in set { $0.age = v } }) }
-    var rate: Binding<Double> {
-        Binding(get: { get(\.voice, nil)?.rate ?? 1 }, set: { v in set { $0.voice?.rate = (v * 20).rounded() / 20 } })
-    }
     var pitch: Binding<Double> {
         Binding(get: { get(\.voice, nil)?.pitch ?? 1 }, set: { v in set { $0.voice?.pitch = (v * 20).rounded() / 20 } })
     }
@@ -348,7 +342,7 @@ struct VoicePicker: View {
         ForEach(voices) { voice in
             Button {
                 var v = VoiceSelection(providerID: provider.id, voiceID: voice.id, displayName: voice.name, model: model.voices.model(for: provider.id))
-                if let current = selection { v.rate = current.rate; if provider.supportsPitch { v.pitch = current.pitch } }
+                if let current = selection { if provider.supportsPitch { v.pitch = current.pitch } }
                 onSelect(v)
             } label: {
                 let mark = selection?.voiceID == voice.id && selection?.providerID == provider.id

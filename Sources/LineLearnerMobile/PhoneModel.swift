@@ -292,7 +292,7 @@ final class PhoneModel {
         auditioning = voice
         auditionTask = Task {
             defer { if auditioning == voice { auditioning = nil } }
-            let part = Voices.Part(source: .kokoro(text: SpeechText.forVoice(text), voiceID: voice.voiceID, rate: voice.rate, pitch: voice.pitch))
+            let part = Voices.Part(source: .kokoro(text: SpeechText.forVoice(text), voiceID: voice.voiceID, pitch: voice.pitch))
             do {
                 let url = try await voices.file(for: part)
                 try Task.checkCancellation()

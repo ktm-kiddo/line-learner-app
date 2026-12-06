@@ -143,12 +143,12 @@ nonisolated enum SiriAssistantVoices {
             throw RenderError.voiceMissing(request.voice.displayName)
         }
 
-        // Siri speeds up natively (cleanest); its pitch setting has no effect, so pitch is shifted after.
-        let chunks = try await synthesize(request.text, voice: voice, rate: request.voice.rate)
+        // Siri's pitch setting has no effect, so pitch is shifted after.
+        let chunks = try await synthesize(request.text, voice: voice)
         let temp = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".caf")
         defer { try? FileManager.default.removeItem(at: temp) }
         try decode(chunks, to: temp)
-        try await AudioEffects.convert(temp, to: url, pitch: request.voice.pitch, rate: 1)
+        try await AudioEffects.convert(temp, to: url, pitch: request.voice.pitch)
     }
 
     struct Chunk: @unchecked Sendable {
@@ -158,7 +158,7 @@ nonisolated enum SiriAssistantVoices {
         var packetCount: Int
     }
 
-    private static func synthesize(_ text: String, voice: NSObject, rate: Double) async throws -> [Chunk] {
+    private static func synthesize(_ text: String, voice: NSObject) async throws -> [Chunk] {
         guard let session = makeSession(), let requestClass = NSClassFromString("SiriTTSSynthesisRequest") as? NSObject.Type else { throw RenderError.unavailable }
         let initSel = NSSelectorFromString("initWithText:voice:")
         // Private API: check every method exists before calling it (a missing one would crash, not fail).
@@ -169,9 +169,6 @@ nonisolated enum SiriAssistantVoices {
         typealias InitFn = @convention(c) (AnyObject, Selector, NSString, AnyObject) -> AnyObject?
         guard let request = unsafeBitCast(initIMP, to: InitFn.self)(alloc, initSel, text as NSString, voice) as? NSObject else { throw RenderError.unavailable }
 
-        if abs(rate - 1) > 0.01, request.responds(to: NSSelectorFromString("setRate:")) {
-            request.setValue(min(2, max(0.5, rate)), forKey: "rate")
-        }
         let collector = ChunkCollector()
         request.setValue(audioHandler(collector), forKey: "didGenerateAudio")
         let error: String? = await withCheckedContinuation { (continuation: CheckedContinuation<Handoff<String?>, Never>) in

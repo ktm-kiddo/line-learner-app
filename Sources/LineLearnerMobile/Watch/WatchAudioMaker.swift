@@ -32,7 +32,7 @@ final class WatchAudioMaker {
                 let voice = switch part.source {
                 case .file(let url): url.lastPathComponent
                 case .device(_, let voiceID): voiceID
-                case .kokoro(_, let voiceID, let rate, let pitch): "kokoro \(voiceID) \(rate) \(pitch)"
+                case .kokoro(_, let voiceID, let pitch): "kokoro \(voiceID) \(pitch)"
                 }
                 identity += "\u{1E}" + [ClipIndex.speakerKey(line.speaker), line.text, line.direction ?? "", voice, String(part.rate)].joined(separator: "\u{1F}")
             }

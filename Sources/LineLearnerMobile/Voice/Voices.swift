@@ -28,8 +28,8 @@ final class Voices {
             case file(URL)
             /// Words for one of this phone's built-in voices.
             case device(text: String, voiceID: String)
-            /// Words for a Kokoro voice, at the speed and pitch the character is cast with.
-            case kokoro(text: String, voiceID: String, rate: Double, pitch: Double)
+            /// Words for a Kokoro voice, at the pitch the character is cast with.
+            case kokoro(text: String, voiceID: String, pitch: Double)
         }
         var source: Source
         /// Speed to play at, for Mac voices whose speed isn't rendered into the file.
@@ -103,7 +103,7 @@ final class Voices {
         if hasKokoro {
             let voices = kokoroVoices(for: speaker, in: script)
             if !voices.isEmpty {
-                return voices.map { Part(source: .kokoro(text: spoken, voiceID: $0.voiceID, rate: $0.rate, pitch: $0.pitch)) }
+                return voices.map { Part(source: .kokoro(text: spoken, voiceID: $0.voiceID, pitch: $0.pitch)) }
             }
         }
         #endif
@@ -124,14 +124,14 @@ final class Voices {
         switch part.source {
         case .file(let url):
             return url
-        case .kokoro(let text, let voiceID, let rate, let pitch):
+        case .kokoro(let text, let voiceID, let pitch):
             #if canImport(KokoroVoice)
             if let kept = keptURL(for: part), FileManager.default.fileExists(atPath: kept.path) { return kept }
             let url = spokenURL(for: part)
             if FileManager.default.fileExists(atPath: url.path) { return url }
-            // Kokoro speaks at the cast speed itself; pitch is shifted afterwards.
+            // Pitch is shifted afterwards.
             guard abs(pitch - 1) >= 0.01 else {
-                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: url, priority: priority)
+                try await KokoroEngine.shared.render(text, voice: voiceID, to: url, priority: priority)
                 return url
             }
             let key = url.lastPathComponent
@@ -141,7 +141,7 @@ final class Voices {
             let task = Task<URL, Error> {
                 let plain = FileManager.default.temporaryDirectory.appendingPathComponent("kokoro-plain-\(UUID().uuidString).caf")
                 defer { try? FileManager.default.removeItem(at: plain) }
-                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: plain, priority: priority, compressed: false)
+                try await KokoroEngine.shared.render(text, voice: voiceID, to: plain, priority: priority, compressed: false)
                 try await Task.detached(priority: .userInitiated) { try KokoroPitch.shift(plain, to: url, pitch: pitch) }.value
                 return url
             }
@@ -182,8 +182,8 @@ final class Voices {
         switch part.source {
         case .file: return URL(fileURLWithPath: "/")
         case .device(let text, let voiceID): key = voiceID + "\u{1F}" + text
-        case .kokoro(let text, let voiceID, let rate, let pitch):
-            key = ["kokoro", voiceID, String(format: "%.2f", rate), String(format: "%.2f", pitch), text].joined(separator: "\u{1F}")
+        case .kokoro(let text, let voiceID, let pitch):
+            key = ["kokoro", voiceID, "1.00", String(format: "%.2f", pitch), text].joined(separator: "\u{1F}")
         }
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return spokenDirectory.appendingPathComponent(String(digest.prefix(40)) + ".caf")
