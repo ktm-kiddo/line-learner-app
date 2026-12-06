@@ -13,6 +13,8 @@ public enum FormattingPrompt {
     TOMMY - her grandson, 8, boy. Voice: high, bright and breathless; talks fast when excited.
     MR. OKAFOR - the neighbour, 40s, man. Voice: deep, booming and cheerful, with a Nigerian accent.
 
+    === Page 1 ===
+
     ACT ONE
 
     SCENE 1: The Garden
@@ -34,6 +36,8 @@ public enum FormattingPrompt {
     TOMMY: Can I keep him?
 
     MARGARET & TOMMY: Please?
+
+    === Page 2 ===
 
     SCENE 2: Over the Fence
 
@@ -58,7 +62,7 @@ public enum FormattingPrompt {
 
     THE WORDS
     - Keep every spoken word and stage direction exactly as written. Do not correct, modernise, shorten, summarise, reorder or add anything. Keep the original spelling and punctuation.
-    - Remove only what isn't part of the play: page numbers, running headers and footers, "(CONTINUED)", "(MORE)", "CONT'D", margin scene numbers, copyright notices and production notes.
+    - Remove only what isn't part of the play: running headers and footers, "(CONTINUED)", "(MORE)", "CONT'D", margin scene numbers, copyright notices and production notes. Page numbers are removed too, but each page's start is marked instead (rule 12).
 
     LAYOUT
     1. Start with "Title: " and the title, then "Author: " and the author (leave out the Author line if it isn't given).
@@ -72,6 +76,7 @@ public enum FormattingPrompt {
     9. Songs and verse: the words are the singer's or speaker's speech. Keep the original line breaks, with each new line directly under the one before, and no blank lines inside a speech.
     10. If the original is in two columns (people speaking at the same time), write the speeches one after the other.
     11. Plain text only: no bold, italics, asterisks, # headings, bullet points or tables.
+    12. Mark where each page of the original begins with a line of its own, "=== Page 12 ===", with a blank line before and after, using the page number printed on that page (if the pages aren't numbered, count from 1, starting at the first page of the play itself). If a page begins in the middle of a speech or stage direction, put the marker straight after that speech or direction ends, never inside it. Leave the markers out only if what I give you has no pages (for example, text typed straight into the chat).
 
     OUTPUT
     Reply with only the formatted script inside one plain-text code block, with nothing before or after it. If it's too long for one reply, stop at the end of a scene, close the code block, and write CONTINUE underneath it (outside the block). I'll ask for the next part, and you carry on from exactly where you stopped, in a new code block.

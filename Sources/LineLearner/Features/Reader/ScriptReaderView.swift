@@ -17,8 +17,11 @@ struct ScriptReaderView: View {
                         .padding(.horizontal, 24)
                         .padding(.bottom, 12)
                     ForEach(script.blocks) { block in
-                        BlockRow(script: script, block: block)
-                            .id(block.id)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let page = block.page { PageBreakMark(page: page) }
+                            BlockRow(script: script, block: block)
+                        }
+                        .id(block.id)
                     }
                     Button { model.insertLine(near: script.blocks.last?.id, in: script.id) } label: {
                         Label("Add a Line", systemImage: "plus")
@@ -77,6 +80,29 @@ struct ScriptReaderView: View {
         guard engine.scriptID == script.id, let id = engine.currentBlockID, !visibleBlocks.isEmpty,
               !visibleBlocks.contains(id), let index = script.index(ofBlock: id) else { return nil }
         return index < firstVisibleIndex ? .top : .bottom
+    }
+}
+
+// MARK: - Page breaks
+
+/// Where a page of the original script began: a faint rule with the page number at its end,
+/// there to find "page 12" when the director calls it, and easy to read past otherwise.
+struct PageBreakMark: View {
+    let page: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(.quaternary.opacity(0.6)).frame(height: 1)
+            Text("p. \(page)")
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .help("Page \(page) of the original script starts here")
+        .accessibilityElement()
+        .accessibilityLabel("Page \(page)")
     }
 }
 
@@ -357,7 +383,12 @@ struct BlockActions: View {
         }
         Divider()
         Button("Delete Block", systemImage: "trash", role: .destructive) {
-            model.update { s in s.blocks.removeAll { $0.id == block.id } }
+            model.update { s in
+                guard let i = s.index(ofBlock: block.id) else { return }
+                // The page it started now starts with the block after it.
+                if let page = s.blocks[i].page, i + 1 < s.blocks.count, s.blocks[i + 1].page == nil { s.blocks[i + 1].page = page }
+                s.blocks.remove(at: i)
+            }
         }
     }
 }

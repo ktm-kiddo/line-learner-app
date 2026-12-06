@@ -223,13 +223,17 @@ public struct Block: Codable, Identifiable, Hashable, Sendable {
     public var segments: [Segment]
     /// 0...1 — how sure the analyser is about this block. Low values are flagged for review.
     public var confidence: Double
+    /// The printed page this block starts, when it's the first block on a new page of the original
+    /// script ("12", "iv"). Nil for every other block, and for scripts imported without page breaks.
+    public var page: String?
 
-    public init(id: UUID = UUID(), kind: BlockKind, characterID: UUID? = nil, segments: [Segment], confidence: Double = 1) {
+    public init(id: UUID = UUID(), kind: BlockKind, characterID: UUID? = nil, segments: [Segment], confidence: Double = 1, page: String? = nil) {
         self.id = id
         self.kind = kind
         self.characterID = characterID
         self.segments = segments
         self.confidence = confidence
+        self.page = page
     }
 
     public init(kind: BlockKind, text: String, characterID: UUID? = nil, confidence: Double = 1) {
@@ -368,6 +372,7 @@ extension Block {
         characterID = try c.decodeIfPresent(UUID.self, forKey: .characterID)
         segments = try c.decodeIfPresent([Segment].self, forKey: .segments) ?? []
         confidence = try c.decodeIfPresent(Double.self, forKey: .confidence) ?? 1
+        page = try? c.decodeIfPresent(String.self, forKey: .page)
     }
 }
 

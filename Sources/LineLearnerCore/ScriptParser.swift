@@ -44,7 +44,7 @@ public struct ScriptParser: Sendable {
     ///   - knownCharacters: speakers already established elsewhere; their cues are trusted.
     ///   - format: the layout of the surrounding script, when known.
     public func parse(_ raw: String, isFragment: Bool = false, knownCharacters: [String] = [], format knownFormat: ScriptFormat? = nil) -> ParseResult {
-        var lines = Self.normalize(raw)
+        var (lines, pageStarts) = Self.normalizeWithPages(raw)
         let original = lines
         var titlePage = isFragment ? TitlePage() : Self.consumeTitlePage(&lines)
         let castHints = isFragment ? [:] : Self.consumeCastList(&lines)
@@ -52,7 +52,7 @@ public struct ScriptParser: Sendable {
         let stats = Self.CueStats(lines: lines, known: Set(knownCharacters.map(CharacterKey.make)).union(castHints.keys.filter { !$0.isEmpty }))
         let format = knownFormat.flatMap { $0 == .unknown ? nil : $0 } ?? stats.format(fountainHint: titlePage.isFountain)
 
-        var builder = Builder(format: format, wrapWidth: Self.wrapWidth(lines), cueStats: stats)
+        var builder = Builder(format: format, wrapWidth: Self.wrapWidth(lines), cueStats: stats, pageStarts: pageStarts)
         for i in lines.indices {
             let next = lines[(i + 1)...].first { !$0.isEmpty }
             let nextIsAdjacent = i + 1 < lines.count && !lines[i + 1].isEmpty
@@ -70,6 +70,8 @@ public struct ScriptParser: Sendable {
            first.plainText.count <= 60, !first.plainText.contains("."), LineRules.wrappedDirection(firstLine) == nil {
             titlePage.title = first.plainText.capitalized
             builder.blocks.removeFirst()
+            // The page it started goes to the block that now opens the script.
+            if let page = first.page, !builder.blocks.isEmpty, builder.blocks[0].page == nil { builder.blocks[0].page = page }
             if let titleLine = lines.firstIndex(where: { !$0.isEmpty }) { builder.guesses[titleLine] = LineGuess(code: .ignore) }
         }
 
@@ -121,7 +123,11 @@ public struct ScriptParser: Sendable {
 
     // MARK: - Normalisation
 
-    static func normalize(_ raw: String) -> [String] {
+    static func normalize(_ raw: String) -> [String] { normalizeWithPages(raw).lines }
+
+    /// The script's lines, with page markers ("=== Page 12 ===") taken out, and where each page
+    /// starts: the index of its first non-empty line, and the page's label.
+    static func normalizeWithPages(_ raw: String) -> (lines: [String], pages: [Int: String]) {
         var text = raw
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
@@ -134,17 +140,37 @@ public struct ScriptParser: Sendable {
         // Fountain boneyard /* … */ and notes [[ … ]] are never performed.
         text = removeDelimited(text, open: "/*", close: "*/")
         text = removeDelimited(text, open: "[[", close: "]]")
-        let lines = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        // Page markers come out first, taking one of the blank lines around them, so the text reads
+        // exactly as it would without them (a speech that runs over a page still joins up).
+        var lines: [String] = []
+        var markerBefore: [Int: String] = [:]
+        var lastPage: Int?
+        var dropBlank = false
+        for raw in text.components(separatedBy: "\n") {
+            let t = raw.trimmingCharacters(in: .whitespaces)
+            if let label = PageMarker.label(t, after: &lastPage) {
+                markerBefore[lines.count] = label
+                dropBlank = lines.last?.isEmpty ?? true
+                continue
+            }
+            if dropBlank, t.isEmpty { dropBlank = false; continue }
+            dropBlank = false
+            lines.append(t)
+        }
         let heads = runningHeads(lines)
         var out: [String] = []
+        var pages: [Int: String] = [:]
+        var pendingPage: String?
         out.reserveCapacity(lines.count)
         for (i, t) in lines.enumerated() {
+            if let label = markerBefore[i] { pendingPage = label }
             if heads.contains(i) { continue }
             // A bare number or "More" straight under a cue is the line itself ("KID / 42"), not a page number.
             if isPageJunk(t), !(i > 0 && !lines[i - 1].isEmpty && LineRules.screenplayCue(lines[i - 1]) != nil) { continue }
+            if let label = pendingPage, !t.isEmpty { pages[out.count] = label; pendingPage = nil }
             out.append(t)
         }
-        return out
+        return (out, pages)
     }
 
     /// Removes every `open … close` span in one linear pass (an unclosed opener keeps the rest).
@@ -546,6 +572,9 @@ public struct ScriptParser: Sendable {
 
         /// Per-line reading, for briefing an LLM.
         var guesses: [Int: LineGuess] = [:]
+        /// Line index → the page that starts there; the next block to open is marked with it.
+        let pageStarts: [Int: String]
+        private var pendingPage: String?
 
         private var open: OpenBlock?
         private var previousLine = ""
@@ -565,12 +594,20 @@ public struct ScriptParser: Sendable {
             var characterKey: String?
             var segments: [Segment]
             var confidence: Double
+            var page: String?
         }
 
-        init(format: ScriptFormat, wrapWidth: Int, cueStats: CueStats) {
+        init(format: ScriptFormat, wrapWidth: Int, cueStats: CueStats, pageStarts: [Int: String] = [:]) {
             self.format = format
             self.wrapWidth = wrapWidth
             self.cueStats = cueStats
+            self.pageStarts = pageStarts
+        }
+
+        /// The page that started since the last block opened, if any (each is used once).
+        private mutating func takePage() -> String? {
+            defer { pendingPage = nil }
+            return pendingPage
         }
 
         private mutating func guess(_ code: LineGuess.Code, _ speakerKey: String? = nil, confidence: Double? = nil) {
@@ -583,6 +620,7 @@ public struct ScriptParser: Sendable {
 
         mutating func consume(_ line: String, at index: Int, nextNonEmpty: String?, nextIsAdjacent: Bool) {
             lineIndex = index
+            if let page = pageStarts[index] { pendingPage = page }
             let pieces = bare && !line.isEmpty ? cueStats.splitMergedCues(line) : [line]
             for (n, piece) in pieces.enumerated() {
                 let last = n == pieces.count - 1
@@ -772,14 +810,14 @@ public struct ScriptParser: Sendable {
         }
 
         private mutating func startContinuation(speakerKey: String, text: String, confidence: Double) {
-            open = OpenBlock(kind: .dialogue, characterKey: speakerKey, segments: LineRules.segments(text), confidence: confidence)
+            open = OpenBlock(kind: .dialogue, characterKey: speakerKey, segments: LineRules.segments(text), confidence: confidence, page: takePage())
             afterPause = false
             afterNarration = false
             blankSinceSpeech = false
         }
 
         private mutating func startDirection(_ text: String, confidence: Double) {
-            open = OpenBlock(kind: .direction, characterKey: nil, segments: [.spoken(LineRules.stripEmphasis(text))], confidence: confidence)
+            open = OpenBlock(kind: .direction, characterKey: nil, segments: [.spoken(LineRules.stripEmphasis(text))], confidence: confidence, page: takePage())
         }
 
         private mutating func startDialogue(name rawName: String, text: String?, extensionNote: String?, confidence: Double) {
@@ -794,7 +832,7 @@ public struct ScriptParser: Sendable {
             var segments: [Segment] = []
             if let note = extensionNote, !note.isEmpty { segments.append(.parenthetical(note)) }
             if let text { segments.append(contentsOf: LineRules.segments(text)) }
-            open = OpenBlock(kind: .dialogue, characterKey: key, segments: segments, confidence: confidence)
+            open = OpenBlock(kind: .dialogue, characterKey: key, segments: segments, confidence: confidence, page: takePage())
             lastSpeakerKey = key
             blankSinceSpeech = false
             afterPause = false
@@ -802,28 +840,36 @@ public struct ScriptParser: Sendable {
         }
 
         private mutating func emit(_ kind: BlockKind, text: String, confidence: Double) {
-            blocks.append(Block(kind: kind, text: LineRules.stripEmphasis(text), confidence: confidence))
+            var block = Block(kind: kind, text: LineRules.stripEmphasis(text), confidence: confidence)
+            block.page = takePage()
+            blocks.append(block)
         }
 
         mutating func flush() {
             guard let current = open else { return }
             open = nil
+            var kept = false
+            // A block that's dropped hands its page on to the next one.
+            defer { if !kept, pendingPage == nil { pendingPage = current.page } }
             let segments = LineRules.mergeAdjacentSpoken(current.segments)
             if current.kind == .dialogue {
                 // A cue with nothing spoken is almost certainly a misread (e.g. a shouted sound effect).
                 guard segments.contains(where: { if case .spoken(let s) = $0 { !s.isEmpty } else { false } }) else {
                     if !segments.isEmpty {
-                        blocks.append(Block(kind: .direction, segments: [.spoken(segments.map(\.text).joined(separator: " "))], confidence: 0.5))
+                        blocks.append(Block(kind: .direction, segments: [.spoken(segments.map(\.text).joined(separator: " "))], confidence: 0.5, page: current.page))
+                        kept = true
                     }
                     return
                 }
             }
             guard !segments.isEmpty else { return }
+            kept = true
             blocks.append(Block(
                 kind: current.kind,
                 characterID: current.characterKey.flatMap { ids[$0] },
                 segments: segments,
-                confidence: current.confidence
+                confidence: current.confidence,
+                page: current.page
             ))
         }
 

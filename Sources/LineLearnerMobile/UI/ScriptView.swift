@@ -197,7 +197,29 @@ private struct LineRow: View {
             isListening: isCurrent && engine.isListening,
             scale: model.settings.textScale
         )
-        BlockView(block: block, role: script.character(block.characterID), context: context)
+        VStack(alignment: .leading, spacing: 0) {
+            if let page = block.page { PageBreakMark(page: page) }
+            BlockView(block: block, role: script.character(block.characterID), context: context)
+        }
+    }
+}
+
+/// Where a page of the original script began: a faint rule with the page number at its end.
+private struct PageBreakMark: View {
+    let page: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(.quaternary.opacity(0.6)).frame(height: 1)
+            Text("p. \(page)")
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+        .accessibilityElement()
+        .accessibilityLabel("Page \(page)")
     }
 }
 

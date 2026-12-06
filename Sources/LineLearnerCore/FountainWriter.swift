@@ -8,6 +8,8 @@ public enum FountainWriter {
         if !script.author.isEmpty { out += "Author: \(script.author)\n" }
         out += "\n"
         for block in script.blocks {
+            // Where the original's pages began, so a re-import keeps the page markers.
+            if let page = block.page { out += PageMarker.line(page) + "\n\n" }
             switch block.kind {
             case .sceneHeading:
                 let text = block.plainText

@@ -93,7 +93,7 @@ public nonisolated enum ScriptText {
         guard let document = PDFDocument(url: url) else { throw ImportError.unreadable("not a valid PDF") }
         var pages: [String] = []
         for index in 0..<document.pageCount {
-            guard let page = document.page(at: index) else { continue }
+            guard let page = document.page(at: index) else { pages.append(""); continue }
             progress(Progress(message: "Reading page \(index + 1) of \(document.pageCount)…", fraction: Double(index) / Double(document.pageCount)))
             let text = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if text.count > 20 {
@@ -101,9 +101,12 @@ public nonisolated enum ScriptText {
             } else if let image = render(page) {
                 progress(Progress(message: "Scanning page \(index + 1) of \(document.pageCount)…", fraction: Double(index) / Double(document.pageCount)))
                 pages.append(try await OCR.recognize(image))
+            } else {
+                pages.append("") // keeps every page in its place, for the page numbers
             }
         }
-        return pages.joined(separator: "\n\n")
+        // Each page headed by "=== Page N ===", so the script remembers where its pages begin.
+        return PageMarker.join(pages)
     }
 
     /// Photos or scans of pages, in order.
@@ -113,7 +116,7 @@ public nonisolated enum ScriptText {
             progress(Progress(message: "Reading page \(index + 1) of \(images.count)…", fraction: Double(index) / Double(images.count)))
             pages.append(try await OCR.recognize(image))
         }
-        return pages.joined(separator: "\n\n")
+        return PageMarker.join(pages)
     }
 
     private static func render(_ page: PDFPage) -> CGImage? {
