@@ -6,30 +6,41 @@ import Foundation
 public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     /// Follows the device's light or dark appearance.
     case standard
-    /// The bare bulb left burning on an empty stage overnight.
-    case ghostLight
+    /// A typed script on onion-skin paper, in ribbon ink.
+    case typewriter
     /// The stage manager's copy of the script: cream paper, typeset.
     case promptBook
-    /// The house curtain in the dark before it rises: a muted, warm near-black with brass.
-    case curtainUp
+    /// The programme handed out at the door: warm paper, coral, round type.
+    case playbill
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .standard: "Greenroom"
-        case .ghostLight: "Ghost Light"
+        case .typewriter: "Typewriter"
         case .promptBook: "Prompt Book"
-        case .curtainUp: "Curtain Up"
+        case .playbill: "Playbill"
         }
     }
 
     public var summary: String {
         switch self {
         case .standard: "The system's own colours."
-        case .ghostLight: "A bare stage and one warm bulb."
+        case .typewriter: "Onion-skin paper and ribbon ink."
         case .promptBook: "Paper and printed type."
-        case .curtainUp: "Velvet and brass."
+        case .playbill: "Warm, round and friendly."
+        }
+    }
+
+    /// The theme saved under `rawValue`, including ones since retired, which become the nearest
+    /// theme still here: Ghost Light's warm amber is closest to Prompt Book, Curtain Up's warm
+    /// red to Playbill.
+    public init?(saved rawValue: String) {
+        switch rawValue {
+        case "ghostLight": self = .promptBook
+        case "curtainUp": self = .playbill
+        default: self.init(rawValue: rawValue)
         }
     }
 
@@ -48,13 +59,14 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// How the theme looked before the appearance could be chosen, so it looks the same until
-    /// it's changed: the dark themes dark, the paper one light, the standard one as the device is.
-    public var formerAppearance: Appearance {
-        switch self {
-        case .standard: .system
-        case .ghostLight, .curtainUp: .dark
-        case .promptBook: .light
+    /// How the theme saved under `rawValue` looked before the appearance could be chosen, so it
+    /// looks the same until it's changed: the dark themes (since retired) dark, the paper one
+    /// light, the standard one as the device is. Themes added since then follow the device.
+    public static func formerAppearance(saved rawValue: String) -> Appearance {
+        switch rawValue {
+        case "ghostLight", "curtainUp": .dark
+        case "promptBook": .light
+        default: .system
         }
     }
 
@@ -79,24 +91,33 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         switch (self, dark) {
         case (.standard, _):
             Palette()
-        // A bare stage lit by one warm bulb: dark, or bright with the bulb's amber.
-        case (.ghostLight, true):
-            Palette(page: RGB(0.078, 0.078, 0.078), card: RGB(0.128, 0.127, 0.124), tint: RGB(0.96, 0.80, 0.54))
-        case (.ghostLight, false):
-            Palette(page: RGB(0.952, 0.942, 0.922), card: RGB(0.992, 0.988, 0.978), tint: RGB(0.70, 0.48, 0.14))
-        // The stage manager's copy: cream paper, or the same type on dark, aged paper.
+        // Onion-skin paper and blue-black ribbon ink, or the same ink's blue on a dark desk.
+        case (.typewriter, false):
+            Palette(page: RGB(0.949, 0.937, 0.910), card: RGB(1.000, 0.992, 0.973), tint: RGB(0.169, 0.298, 0.494))
+        case (.typewriter, true):
+            Palette(page: RGB(0.082, 0.090, 0.106), card: RGB(0.122, 0.133, 0.157), tint: RGB(0.561, 0.702, 0.910))
+        // The stage manager's copy: cream paper, or neutral charcoal with the paper's cream as accent.
         case (.promptBook, false):
             Palette(page: RGB(0.945, 0.930, 0.900), card: RGB(0.985, 0.978, 0.962), tint: RGB(0.47, 0.31, 0.22))
         case (.promptBook, true):
-            Palette(page: RGB(0.110, 0.098, 0.086), card: RGB(0.158, 0.142, 0.126), tint: RGB(0.82, 0.66, 0.50))
-        // The house curtain: dark velvet with brass, or a lit house with deep red velvet.
-        case (.curtainUp, true):
-            Palette(page: RGB(0.128, 0.082, 0.090), card: RGB(0.180, 0.122, 0.132), tint: RGB(0.84, 0.69, 0.48))
-        case (.curtainUp, false):
-            Palette(page: RGB(0.962, 0.936, 0.930), card: RGB(0.994, 0.982, 0.979), tint: RGB(0.60, 0.14, 0.19))
+            Palette(page: RGB(0.090, 0.090, 0.090), card: RGB(0.133, 0.129, 0.129), tint: RGB(0.937, 0.886, 0.776))
+        // A programme: warm paper with coral, or soft graphite with a warmer coral.
+        case (.playbill, false):
+            Palette(page: RGB(0.980, 0.945, 0.906), card: RGB(1.000, 0.992, 0.980), tint: RGB(0.788, 0.310, 0.180))
+        case (.playbill, true):
+            Palette(page: RGB(0.110, 0.110, 0.122), card: RGB(0.153, 0.153, 0.169), tint: RGB(1.000, 0.498, 0.420))
         }
     }
 
-    /// Set in a serif, like a printed script.
-    public var isSerif: Bool { self == .promptBook }
+    /// The typeface's style: plain, typeset, typewritten or rounded. Each app turns it into its own.
+    public enum Lettering: Sendable { case plain, serif, monospaced, rounded }
+
+    public var lettering: Lettering {
+        switch self {
+        case .standard: .plain
+        case .typewriter: .monospaced
+        case .promptBook: .serif
+        case .playbill: .rounded
+        }
+    }
 }

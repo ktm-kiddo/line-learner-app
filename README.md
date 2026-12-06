@@ -120,7 +120,7 @@ Building it needs Xcode (with an iOS SDK) and an Apple Developer account:
 3. Pick your iPhone as the destination and press Run. iOS 26 or later.
 
 **Free, all of it.** Greenroom has no purchases, subscriptions or ads: the Apple Watch app and
-every theme (Ghost Light, Prompt Book, Curtain Up) come with it. To render the Mac themes
+every theme (Typewriter, Prompt Book, Playbill) come with it. To render the Mac themes
 off-screen, run `LL_SNAPSHOT_THEMES=1 LineLearner --snapshot <folder>`.
 
 Packages shared before the iPhone app existed have no clip index (`clips.json`), so the phone can't

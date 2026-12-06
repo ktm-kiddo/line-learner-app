@@ -32,7 +32,14 @@ extension AppTheme {
     var paper: Color? { color(\.card) }
     /// Buttons, switches and highlights; nil is the system accent colour.
     var tint: Color? { color(\.tint) }
-    var fontDesign: Font.Design? { isSerif ? .serif : nil }
+    var fontDesign: Font.Design? {
+        switch lettering {
+        case .plain: nil
+        case .serif: .serif
+        case .monospaced: .monospaced
+        case .rounded: .rounded
+        }
+    }
 
     /// The Mac's own light or dark, whatever the app has been set to.
     static var macIsDark: Bool {

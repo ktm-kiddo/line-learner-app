@@ -29,7 +29,14 @@ extension AppTheme {
     /// Buttons, switches and the highlight on headings; nil is the system's blue.
     var tint: Color? { color(\.tint) }
     /// The script's type; nil is the system's.
-    var fontDesign: Font.Design? { isSerif ? .serif : nil }
+    var fontDesign: Font.Design? {
+        switch lettering {
+        case .plain: nil
+        case .serif: .serif
+        case .monospaced: .monospaced
+        case .rounded: .rounded
+        }
+    }
 
     /// One of the theme's colours, resolving to its light or dark version. (The watch is always dark.)
     private func color(_ part: KeyPath<Palette, RGB?>) -> Color? {

@@ -2,8 +2,8 @@ import XCTest
 
 /// The theme picker, driven with real touches in the Simulator (in light mode).
 final class ThemeTests: XCTestCase {
-    /// A theme chosen in the picker changes the picker itself straight away, not once it's closed,
-    /// and Greenroom goes back to the phone's own light appearance.
+    /// Every theme can be picked while the picker is open, and none changes the appearance: the
+    /// phone is in light mode, so the picker stays light whichever theme is chosen.
     @MainActor func testPickerChangesWhileOpen() throws {
         let app = XCUIApplication()
         app.launchEnvironment["LL_SKIP_WELCOME"] = "1"
@@ -16,7 +16,7 @@ final class ThemeTests: XCTestCase {
         theme.tap()
         XCTAssertTrue(app.buttons["Greenroom"].waitForExistence(timeout: 5))
 
-        for (name, dark) in [("Ghost Light", true), ("Greenroom", false), ("Curtain Up", true), ("Prompt Book", false), ("Greenroom", false)] {
+        for (name, dark) in [("Typewriter", false), ("Prompt Book", false), ("Playbill", false), ("Greenroom", false)] {
             app.buttons[name].tap()
             Thread.sleep(forTimeInterval: 0.6)
             let shot = XCUIScreen.main.screenshot()

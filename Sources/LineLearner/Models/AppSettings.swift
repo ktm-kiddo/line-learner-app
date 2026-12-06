@@ -85,9 +85,10 @@ final class AppSettings {
             : OpenRouterSpeechCatalog.current(savedTTS)
 
         textScale = value("textScale", 1.0)
-        let theme = AppTheme(rawValue: value("theme", "")) ?? .standard
+        let savedTheme = value("theme", "")
+        let theme = AppTheme(saved: savedTheme) ?? .standard
         self.theme = theme
-        appearance = AppTheme.Appearance(rawValue: value("appearance", "")) ?? theme.formerAppearance
+        appearance = AppTheme.Appearance(rawValue: value("appearance", "")) ?? AppTheme.formerAppearance(saved: savedTheme)
         hasWelcomed = value("hasWelcomed", false)
     }
 

@@ -14,6 +14,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Removed
 
+- The Ghost Light and Curtain Up themes. Anyone using one moves to the nearest theme left:
+  Ghost Light to Prompt Book, Curtain Up to Playbill, still in dark if that's how it looked.
 - From a line's menu (Mac): Rehearse This Scene, Rehearse This Act and Merge with Previous,
   and the greyed-out “Voice Audio Not Made Yet” (Regenerate Voice Audio only appears once
   there's audio to regenerate).
@@ -31,6 +33,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- Two themes: **Typewriter** (onion-skin paper, ribbon-blue ink, typewriter type) and
+  **Playbill** (warm paper, coral, rounded type), each in light and dark.
 - **Light and dark for every theme**, with an **Appearance** choice (System, Light or Dark) at
   the top of the theme settings on Mac and iPhone. Ghost Light gains a bright stage, Prompt
   Book a dark page and Curtain Up a lit house; each theme keeps the look it had until you
@@ -53,6 +57,7 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- Prompt Book's dark mode is now neutral charcoal with a cream accent, instead of brown.
 - Each rehearsal setting lives in one place (Mac). **Read stage directions** and **When I get
   a line wrong** are only in Settings → Rehearsal (no longer also in the rehearsal options and the
   Cast panel's narrator row); **Pacing** only in the speed menu; **text size** only in View →
