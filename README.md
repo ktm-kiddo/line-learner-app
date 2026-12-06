@@ -60,8 +60,21 @@ open "build/Greenroom.app"
 
 You can also open `Package.swift` in Xcode.
 
-For the Mac App Store, build with `LL_APP_STORE=1` set: it leaves out Siri's own voices, which are
-reached through private API that the App Store doesn't allow.
+For the Mac App Store, build with `LL_APP_STORE=1` set: it leaves out what the App Store doesn't
+allow (Siri's own voices, reached through private API; Breeze, which runs a Python of its own) and
+the voices that need an account elsewhere.
+
+```sh
+LL_APP_STORE=1 ./scripts/bundle.sh   # → build/AppStore/Greenroom.app, in the App Sandbox
+```
+
+That copy is signed with the sandbox entitlements in `scripts/assets/AppStore.entitlements`
+(microphone, outgoing network, files you choose) and sits beside `build/Greenroom.app` rather than
+replacing it. It keeps its library, voices and settings in a container of its own under
+`~/Library/Containers`, so it starts empty and doesn't touch the everyday copy's data. Signed ad hoc
+it runs on this Mac, for trying the sandbox; for upload, set `LL_SIGN_IDENTITY` to an Apple
+Distribution certificate's name (a paid Apple Developer account), then package and submit it.
+In the sandbox macOS offers fewer of its Siri voices to the app (one, where the everyday copy lists six or more).
 
 The app is signed ad hoc, not notarised (that needs a paid Apple Developer account), so on another
 Mac the first launch from the DMG is blocked once; then choose System Settings → Privacy & Security → **Open Anyway**.

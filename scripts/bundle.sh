@@ -1,13 +1,22 @@
 #!/bin/zsh
 # Builds "Greenroom.app": release binary + Info.plist (microphone & speech permissions,
-# document types) + icon, ad-hoc signed. Output: build/Greenroom.app
+# document types) + icon + privacy manifest, ad-hoc signed. Output: build/Greenroom.app
+#
+# LL_APP_STORE=1 ./scripts/bundle.sh builds the Mac App Store variant instead, beside the
+# everyday copy rather than over it: build/AppStore/Greenroom.app, without private API and signed
+# with the App Sandbox entitlements (scripts/assets/AppStore.entitlements). It's signed ad hoc,
+# which runs on this Mac for trying the sandbox; set LL_SIGN_IDENTITY to a certificate's name
+# ("Apple Distribution: …") to sign it for upload. Sandboxed, it keeps its library, voices and
+# settings in a container of its own under ~/Library/Containers (shown as "Greenroom" in
+# Finder), so it starts empty and leaves the everyday copy's data alone.
 set -e
 cd "$(dirname "$0")/.."
 CONFIG=${1:-release}
+if [[ "$LL_APP_STORE" == "1" ]]; then export LL_APP_STORE; OUT="build/AppStore"; else unset LL_APP_STORE; OUT="build"; fi
 ./scripts/build.sh -c "$CONFIG"
 BIN="$(./scripts/build.sh -c "$CONFIG" --show-bin-path)/LineLearner"
 
-APP="build/Greenroom.app"
+APP="$OUT/Greenroom.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/LineLearner"
@@ -17,6 +26,7 @@ if [[ ! -f build/AppIcon.icns ]]; then
   iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
 fi
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp scripts/assets/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 
 # CFBundleShortVersionString is the version people see; CFBundleVersion must be numeric (it's
 # compared by macOS), so it's the commit count when this is a git checkout.
@@ -38,6 +48,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>NSMicrophoneUsageDescription</key>
   <string>Greenroom listens while you say your lines so it knows when you've finished and how accurately you said them.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
@@ -94,5 +105,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - --timestamp=none "$APP" >/dev/null
-echo "Built $APP"
+if [[ "$LL_APP_STORE" == "1" ]]; then
+  IDENTITY=${LL_SIGN_IDENTITY:--}
+  # A real certificate gets Apple's timestamp; an ad-hoc signature can't have one.
+  if [[ "$IDENTITY" == "-" ]]; then STAMP=(--timestamp=none); else STAMP=(--timestamp); fi
+  codesign --force --sign "$IDENTITY" $STAMP --entitlements scripts/assets/AppStore.entitlements "$APP" >/dev/null
+  echo "Built $APP (Mac App Store variant, sandboxed)"
+else
+  codesign --force --sign - --timestamp=none "$APP" >/dev/null
+  echo "Built $APP"
+fi

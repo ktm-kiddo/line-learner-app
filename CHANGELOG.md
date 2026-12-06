@@ -36,11 +36,18 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   other Mac plays every line without making it again. Send Script on its own still sends just
   the script.
 
-- **Skip to my next line** (Mac, iPhone): a ⏭ button (just right of the rehearsal bar's
+- **Skip to my next line** (Mac, iPhone): a button picturing an arrow landing on the line
+  above yours (just right of the rehearsal bar's
   capsule on Mac, beside Listen / Perform on iPhone, so play stays in the middle; → or
   Rehearse → Skip to My Next Line on Mac) jumps ahead to your next line, starting two lines before it so you hear your cue. Press
   it again to hop to the one after. It works in Listen and Perform, playing or paused, once
   you've chosen who you play.
+
+- **A Mac App Store build to try.** `LL_APP_STORE=1 ./scripts/bundle.sh` makes
+  `build/AppStore/Greenroom.app`: the variant without private API, signed with the App Sandbox
+  entitlements (microphone, outgoing network, files you choose) and carrying a privacy manifest.
+  It sits beside the everyday copy and keeps its own library in a sandbox container, so nothing
+  of yours is moved or changed. The everyday copy now carries the privacy manifest too.
 
 ### Changed
 
