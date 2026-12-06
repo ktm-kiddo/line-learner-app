@@ -63,6 +63,12 @@ targets:
         # Files opened from AirDrop, Files or Mail are copied in and imported (Documents/Inbox).
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
+          # .greenroom: a script, with or without its audio (told apart by its contents).
+          - CFBundleTypeName: Greenroom Script
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [org.greenroom.file]
+          # Files from earlier versions.
           - CFBundleTypeName: Greenroom Script with Audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Owner
@@ -90,6 +96,11 @@ targets:
               public.filename-extension: [fountain]
         # The same types the Mac app declares.
         UTExportedTypeDeclarations:
+          - UTTypeIdentifier: org.greenroom.file
+            UTTypeDescription: Greenroom Script
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [greenroom]
           - UTTypeIdentifier: org.linelearner.package
             UTTypeDescription: Greenroom Script with Audio
             UTTypeConformsTo: [public.zip-archive, public.data]

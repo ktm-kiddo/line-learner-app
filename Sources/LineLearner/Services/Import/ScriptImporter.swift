@@ -13,6 +13,7 @@ nonisolated enum ScriptImporter {
         UTType(filenameExtension: "fdx") ?? .xml,
         UTType(filenameExtension: "fountain") ?? .plainText,
         UTType(filenameExtension: "md") ?? .plainText,
+        UTType(filenameExtension: SharedFile.fileExtension) ?? .data,
         UTType(filenameExtension: "linelearner") ?? .json,
         UTType(filenameExtension: "linelearnerpack") ?? .zip,
     ]

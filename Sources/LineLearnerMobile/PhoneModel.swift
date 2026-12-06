@@ -167,8 +167,7 @@ final class PhoneModel {
     /// Imports a package or script (opened from Files, AirDrop or Mail), then opens it. Any
     /// other file (a PDF, a Final Draft script) is read and laid out in Add Script.
     func open(_ url: URL) {
-        let ext = url.pathExtension.lowercased()
-        guard ext == Library.scriptExtension || ext == Library.packageExtension else {
+        guard SharedFile.isShared(url) else {
             adding = AddRequest(url: url)
             return
         }

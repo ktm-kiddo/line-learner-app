@@ -48,6 +48,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>CFBundleTypeName</key><string>Greenroom Script</string>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
+      <key>LSItemContentTypes</key><array><string>org.greenroom.file</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>Greenroom Script</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
       <key>LSItemContentTypes</key><array><string>org.linelearner.script</string></array>
     </dict>
     <dict>
@@ -65,6 +71,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   </array>
   <key>UTExportedTypeDeclarations</key>
   <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>org.greenroom.file</string>
+      <key>UTTypeDescription</key><string>Greenroom Script</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+      <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>greenroom</string></array></dict>
+    </dict>
     <dict>
       <key>UTTypeIdentifier</key><string>org.linelearner.script</string>
       <key>UTTypeDescription</key><string>Greenroom Script</string>

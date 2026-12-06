@@ -132,6 +132,22 @@ struct PackageImportTests {
         #expect(!result.needsNewerPackage)
     }
 
+    @Test func importsGreenroomFilesOfBothKinds() async throws {
+        let (script, kid, _) = sample()
+        let library = Library(root: root.appendingPathComponent("lib"))
+        let pack = try makePackage(script, clips: [.init(speaker: kid.uuidString, text: "Mom?", direction: nil, clips: [.init(file: hash(1) + ".caf")])],
+                                   audio: [hash(1) + ".caf"], fileExtension: "greenroom")
+        let packed = try await library.importFile(pack)
+        #expect(packed.audioFiles == 1)
+        #expect(library.hasAudio(script.id))
+
+        let plain = root.appendingPathComponent("The Box.greenroom")
+        try Library.encoder.encode(script).write(to: plain)
+        let result = try await library.importFile(plain)
+        #expect(result.script.blocks.count == script.blocks.count)
+        #expect(result.replaced)
+    }
+
     // MARK: Voices
 
     @Test func voicesPreferTheMacsAudio() async throws {
@@ -176,14 +192,14 @@ struct PackageImportTests {
     private func hash(_ n: Int) -> String { String(repeating: String(n), count: 40) }
 
     /// A package laid out and zipped exactly as the Mac's "Share Script with Audio" does it.
-    private func makePackage(_ script: Script, clips: [ClipIndex.Entry]?, audio: [String], name: String = "pack") throws -> URL {
+    private func makePackage(_ script: Script, clips: [ClipIndex.Entry]?, audio: [String], name: String = "pack", fileExtension: String = "linelearnerpack") throws -> URL {
         let folder = root.appendingPathComponent("\(name)/Line Learner Script")
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("audio"), withIntermediateDirectories: true)
         try Library.encoder.encode(script).write(to: folder.appendingPathComponent("script.linelearner"))
         try Data("{}".utf8).write(to: folder.appendingPathComponent("manifest.json"))
         if let clips { try Library.encoder.encode(ClipIndex(entries: clips)).write(to: folder.appendingPathComponent(ClipIndex.fileName)) }
         for file in audio { try Data("audio \(file)".utf8).write(to: folder.appendingPathComponent("audio/\(file)")) }
-        let pack = root.appendingPathComponent("\(name).linelearnerpack")
+        let pack = root.appendingPathComponent("\(name).\(fileExtension)")
         try ditto(["-c", "-k", "-V", "--zlibCompressionLevel", "0", "--sequesterRsrc", folder.path, pack.path])
         return pack
     }

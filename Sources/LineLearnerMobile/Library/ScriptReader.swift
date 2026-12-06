@@ -18,6 +18,7 @@ enum ScriptReader {
         UTType(filenameExtension: "fdx") ?? .xml,
         UTType(filenameExtension: "fountain") ?? .plainText,
         UTType(filenameExtension: "md") ?? .plainText,
+        UTType(filenameExtension: SharedFile.fileExtension) ?? .data,
         UTType(filenameExtension: Library.scriptExtension) ?? .json,
         UTType(filenameExtension: Library.packageExtension) ?? .zip,
     ]

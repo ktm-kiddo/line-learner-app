@@ -138,7 +138,7 @@ final class ScriptStore {
         try Self.encoder.encode(script).write(to: url, options: .atomic)
     }
 
-    /// Imports a `.linelearner` file shared by a castmate. Gets a fresh ID so it never clobbers.
+    /// Imports a script shared by a castmate (`.greenroom`, or `.linelearner` from before). Gets a fresh ID so it never clobbers.
     @discardableResult
     func importShared(from url: URL) throws -> Script {
         var script = try Self.decoder.decode(Script.self, from: Data(contentsOf: url))

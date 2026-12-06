@@ -229,7 +229,8 @@ struct ImportView: View {
 
     private func load(_ url: URL) {
         error = nil
-        if url.pathExtension.lowercased() == ScriptPackage.fileExtension {
+        let shared = SharedFile.kind(of: url)
+        if shared == .package {
             status = "Importing script and audio…"
             Task {
                 do {
@@ -243,7 +244,7 @@ struct ImportView: View {
             }
             return
         }
-        if url.pathExtension.lowercased() == ScriptStore.fileExtension {
+        if shared == .script {
             do {
                 let script = try model.store.importShared(from: url)
                 model.selectedScriptID = script.id

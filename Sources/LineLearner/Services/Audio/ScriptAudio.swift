@@ -259,7 +259,8 @@ final class AudioPreparer {
 /// `clips.json` (a `ClipIndex`) says which files play for each line, for the phone app, which
 /// can't work those hashes out.
 enum ScriptPackage {
-    static let fileExtension = "linelearnerpack"
+    /// Saved as `.greenroom`, like a plain script (see `SharedFile`); `.linelearnerpack` still opens.
+    static let fileExtension = SharedFile.fileExtension
 
     struct Manifest: Codable {
         var format = 1

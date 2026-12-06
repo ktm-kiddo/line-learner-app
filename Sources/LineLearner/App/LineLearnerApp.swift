@@ -108,15 +108,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pending = []
         var others: [URL] = []
         for url in urls {
-            switch url.pathExtension.lowercased() {
-            case ScriptStore.fileExtension:
+            switch SharedFile.kind(of: url) {
+            case .script:
                 do { model.selectedScriptID = try model.store.importShared(from: url).id }
                 catch { model.alert = "“\(url.lastPathComponent)” couldn't be opened: \(error.localizedDescription)" }
-            case ScriptPackage.fileExtension:
+            case .package:
                 Task {
                     do { try await model.importPackage(url) } catch { model.alert = error.localizedDescription }
                 }
-            default:
+            case nil:
                 others.append(url)
             }
         }

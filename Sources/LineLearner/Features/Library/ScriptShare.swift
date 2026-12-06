@@ -6,7 +6,8 @@ import LineLearnerCore
 /// A script as a file to send (AirDrop, Messages, Mail): the script and its cast, no audio.
 /// Greenroom on iPhone reads it with the same Kokoro voices, so there's nothing else to send.
 nonisolated struct ScriptFile: Transferable {
-    static let type = UTType(exportedAs: "org.linelearner.script", conformingTo: .json)
+    /// `.greenroom`, shared with packages (which one a file is comes from its contents).
+    static let type = UTType(exportedAs: "org.greenroom.file", conformingTo: .data)
     let script: Script
 
     static var transferRepresentation: some TransferRepresentation {
@@ -15,7 +16,7 @@ nonisolated struct ScriptFile: Transferable {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             // A file name can't have a slash or colon; the title is the name the other device shows.
             let name = file.script.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-            let url = folder.appendingPathComponent(name.isEmpty ? "Script" : name).appendingPathExtension(ScriptStore.fileExtension)
+            let url = folder.appendingPathComponent(name.isEmpty ? "Script" : name).appendingPathExtension(SharedFile.fileExtension)
             try ScriptStore.encoder.encode(file.script).write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }
@@ -38,7 +39,7 @@ struct SendScriptLink: View {
     }
 }
 
-/// "Send Script with Audio": packs the script and its saved audio into one `.linelearnerpack`
+/// "Send Script with Audio": packs the script and its saved audio into one `.greenroom`
 /// (with progress: a long script's audio runs to hundreds of MB), then offers the share menu.
 /// The progress lives in this sheet's own state, so each step redraws only the sheet.
 struct SendWithAudioView: View {

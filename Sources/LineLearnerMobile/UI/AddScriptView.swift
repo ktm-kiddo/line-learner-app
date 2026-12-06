@@ -229,8 +229,7 @@ struct AddScriptView: View {
     // MARK: Reading
 
     private func read(_ url: URL) {
-        let ext = url.pathExtension.lowercased()
-        if ext == Library.scriptExtension || ext == Library.packageExtension {
+        if SharedFile.isShared(url) {
             // Greenroom's own files go straight in, with any voices from the Mac.
             dismiss()
             model.open(url)

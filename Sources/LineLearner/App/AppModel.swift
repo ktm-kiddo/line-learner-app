@@ -279,7 +279,7 @@ final class AppModel {
                            cueWords: RehearsalDefaults.cueWords)
     }
 
-    /// Opens a `.linelearnerpack`: the audio goes into this Mac's cache, the script into the library.
+    /// Opens a script with audio (`.greenroom`, or `.linelearnerpack` from before): the audio goes into this Mac's cache, the script into the library.
     /// Throws, so the caller shows the error where the user is looking (e.g. inside the import sheet).
     @discardableResult
     func importPackage(_ url: URL) async throws -> Script {

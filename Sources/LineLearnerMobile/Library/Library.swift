@@ -7,8 +7,8 @@ import KokoroVoice
 
 /// The scripts on this phone, with the audio that came with them.
 ///
-/// Scripts are made on the Mac and arrive as `.linelearnerpack` files (script and audio) or plain
-/// `.linelearner` files. Everything lives in Application Support, not Caches: unlike on the Mac,
+/// Scripts are made on the Mac and arrive as `.greenroom` files, a script with its audio or a plain
+/// script (`SharedFile`; earlier versions sent `.linelearnerpack` and `.linelearner`). Everything lives in Application Support, not Caches: unlike on the Mac,
 /// audio can't be rendered again here, so the system must never clear it to free space.
 ///
 ///     LineLearner/Scripts/<id>.linelearner    the script (the Mac's JSON format)
@@ -201,7 +201,7 @@ final class Library {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         let unpacked: Unpacked
-        if url.pathExtension.lowercased() == Self.scriptExtension {
+        if SharedFile.kind(of: url) == .script {
             let script = try Self.decoder.decode(Script.self, from: Data(contentsOf: url))
             unpacked = Unpacked(script: script, index: nil, audioFiles: 0, hadAudio: false)
         } else {

@@ -26,6 +26,12 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   other Mac plays every line without making it again. Send Script on its own still sends just
   the script.
 
+### Changed
+
+- **Shared scripts are `.greenroom` files.** Send Script and Send Script with Audio both save a
+  `.greenroom` file (the app tells a script from a script with audio by what's inside). Files
+  sent by earlier versions, `.linelearner` and `.linelearnerpack`, still open on Mac and iPhone.
+
 ### Removed
 
 - The "Whole of Act …" row in the iPhone Scenes sheet, with its play button. Play a scene
