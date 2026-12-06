@@ -73,6 +73,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **New script and character icons.** Characters are now their initials in a thin ring of their
+  colour instead of a filled disc (Mac, iPhone, Watch), and each script in the Mac library is a
+  little rehearsal binder, its spine in your part's colour, instead of a gradient tile.
+
 - Prompt Book's dark mode is now neutral charcoal with a cream accent, instead of brown.
 - Each rehearsal setting lives in one place (Mac). **Read stage directions** and **When I get
   a line wrong** are only in Settings → Rehearsal (no longer also in the rehearsal options and the

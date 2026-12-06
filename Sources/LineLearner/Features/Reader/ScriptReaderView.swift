@@ -219,7 +219,7 @@ private struct FlowChips: View {
                 let color = Theme.color(for: role)
                 Button { toggle(role.id) } label: {
                     HStack(spacing: 6) {
-                        CharacterAvatar(character: role, size: 20)
+                        CharacterAvatar(character: role, size: 20, onColor: isMine)
                         Text(role.displayName).font(.callout.weight(.medium))
                         Text("\(lines(role.id))").font(.caption.monospacedDigit()).foregroundStyle(isMine ? .white.opacity(0.8) : .secondary)
                     }
@@ -560,7 +560,7 @@ struct BlockEditor: View {
                     focus = .text
                 } label: {
                     HStack(spacing: 5) {
-                        CharacterAvatar(character: role, size: 16)
+                        CharacterAvatar(character: role, size: 16, onColor: selected)
                         Text(role.displayName).font(.caption.weight(.medium))
                     }
                     .padding(.leading, 3).padding(.trailing, 8).padding(.vertical, 3)

@@ -138,19 +138,42 @@ private struct ScriptRow: View {
     }
 }
 
-/// A tiny generated "poster": the leads' colours as a gradient.
+/// A tiny rehearsal binder: a white script with a spine and ring holes in the colour of your
+/// part (or the lead's, before you've chosen one), and the title's first letter.
 private struct Poster: View {
+    @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var colorScheme
     let script: Script
     var body: some View {
-        let leads = script.characters.sorted { $0.colorIndex < $1.colorIndex }.prefix(3).map { Theme.color(for: $0) }
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(colors: leads.isEmpty ? [.gray, .secondary] : Array(leads), startPoint: .topLeading, endPoint: .bottomTrailing))
+        let role = script.characters.first { script.myCharacterIDs.contains($0.id) }
+            ?? script.characters.min { $0.colorIndex < $1.colorIndex }
+        let color = role.map { Theme.color(for: $0) } ?? Theme.narrator
+        let paper = theme.paper ?? (colorScheme == .dark ? Color(white: 0.22) : .white)
+        let page = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3,
+                                          bottomTrailingRadius: 6, topTrailingRadius: 6, style: .continuous)
+        HStack(spacing: 0) {
+            // The spine, punched with three ring holes.
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { i in
+                    if i > 0 { Spacer(minLength: 0) }
+                    Circle().fill(paper).frame(width: 2.5, height: 2.5)
+                }
+            }
+            .padding(.vertical, 8)
+            .frame(width: 7)
+            .frame(maxHeight: .infinity)
+            .background(color)
             Text(String(script.title.prefix(1)).uppercased())
-                .font(.system(size: 16, weight: .heavy, design: .serif))
-                .foregroundStyle(.white)
+                .font(.system(size: 17, weight: .bold, design: .serif))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(paper)
+        .clipShape(page)
+        .overlay(page.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
         .frame(width: 34, height: 42)
+        .accessibilityHidden(true)
     }
 }
 

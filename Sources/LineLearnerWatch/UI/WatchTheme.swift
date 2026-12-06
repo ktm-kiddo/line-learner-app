@@ -41,16 +41,17 @@ enum Theme {
     static let again = Color(red: 0.95, green: 0.42, blue: 0.36)
 }
 
-/// Initials in a coloured disc — how characters appear throughout the app.
+/// Initials in a thin coloured ring — how characters appear throughout the app.
 struct CharacterAvatar: View {
     var character: Role?
     var size: CGFloat = 24
     var body: some View {
-        Text(character?.initials ?? "?")
-            .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+        let initials = character?.initials ?? "?"
+        Text(initials)
+            .font(.system(size: size * (initials.count > 1 ? 0.37 : 0.42), weight: .semibold, design: .rounded))
+            .foregroundStyle(Theme.ink(for: character))
             .frame(width: size, height: size)
-            .background(Circle().fill(Theme.color(for: character).gradient))
+            .overlay(Circle().strokeBorder(Theme.color(for: character), lineWidth: max(1.25, size * 0.065)))
             .accessibilityLabel(character?.displayName ?? "No character")
     }
 }

@@ -75,17 +75,20 @@ enum Theme {
     static let warning = Color.orange
 }
 
-/// Initials in a coloured disc — how characters appear throughout the app.
+/// Initials in a thin coloured ring — how characters appear throughout the app.
+/// `onColor` draws it in white, for when it sits on the character's own colour (a selected chip).
 struct CharacterAvatar: View {
     var character: Role?
     var size: CGFloat = 28
+    var onColor = false
     var body: some View {
-        let color = Theme.color(for: character)
-        Text(character?.initials ?? "?")
-            .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+        let color = onColor ? Color.white : Theme.color(for: character)
+        let initials = character?.initials ?? "?"
+        Text(initials)
+            .font(.system(size: size * (initials.count > 1 ? 0.37 : 0.42), weight: .semibold, design: .rounded))
+            .foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(Circle().fill(color.gradient))
+            .overlay(Circle().strokeBorder(color, lineWidth: max(1.25, size * 0.065)))
             .accessibilityLabel(character?.displayName ?? "No character")
     }
 }
