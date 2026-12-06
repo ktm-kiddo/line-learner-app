@@ -42,6 +42,17 @@ public struct LineTracker: Sendable {
         return result != before
     }
 
+    /// The actor's voice was heard. For a line that's only sounds ("Mmh?"), which no recogniser
+    /// transcribes, that's the line said; for any other line it changes nothing.
+    @discardableResult
+    public mutating func heardVoice() -> Bool {
+        guard matcher.isVocalSoundsOnly, !soundsMade else { return false }
+        soundsMade = true
+        result = merge(final: false)
+        return true
+    }
+    private var soundsMade = false
+
     /// The actor has stopped: words never reached are now missed.
     @discardableResult
     public mutating func finish() -> LineMatcher.Result {
@@ -75,10 +86,16 @@ public struct LineTracker: Sendable {
         }
         LineMatcher.forgiveSmallWords(&words)
         let longest = heard.max { $0.heardCount < $1.heardCount }
+        var reached = max(furthest, heard.map(\.reached).max() ?? 0)
+        LineMatcher.forgiveVocalSounds(&words, reached: &reached)
+        if soundsMade {
+            for i in words.indices where !words[i].isCorrect { words[i].status = .unclear }
+            reached = words.count
+        }
         return LineMatcher.Result(
             words: words,
             extraWords: longest?.extraWords ?? [],
-            reached: max(furthest, heard.map(\.reached).max() ?? 0),
+            reached: reached,
             consumed: longest?.consumed ?? 0,
             heardCount: longest?.heardCount ?? 0)
     }

@@ -137,6 +137,7 @@ public struct LineMatcher: Sendable {
         var memo = Memo()
         var result = align(transcript, final: final, memo: &memo)
         Self.forgiveSmallWords(&result.words)
+        Self.forgiveVocalSounds(&result.words, reached: &result.reached)
         return result
     }
 
@@ -262,6 +263,43 @@ public struct LineMatcher: Sendable {
             }
             guard smallWords.contains(normalize(words[i].display)) else { continue }
             if (i == 0 || correct[i - 1]) && (i == words.count - 1 || correct[i + 1]) { words[i].status = .unclear }
+        }
+    }
+
+    // MARK: - Vocal sounds
+
+    /// Sounds written as words ("Mmh?", "Hm.", "Uh-huh", "Shh!", "Tsk", "Ugh", "Pfft"): an actor
+    /// makes them, but recognisers don't transcribe them, so they could never be "heard".
+    nonisolated(unsafe) static let vocalSound = #/(?i)(m+h*m*|h+m+|u+h+|u+m+|e+r+m*|a+h+|o+h+|o+o+h*|a+a+h*|e+h+|h+u+h+|s+h+|p+s+t+|t+s+k+|u+g+h+|p+f+t+|p+h+e+w+|w+h+e+w+|g+r+r+|b+r+r+|z+z+|a+r+g+h+|h+a+h+|h+e+h+|h+a+(-?h+a+)+|h+e+(-?h+e+)+|m+m+-?h+m+|u+h+-?h+u+h+|u+h+-?o+h+|u+h+-?u+h+|m+-?m+)/#
+
+    public static func isVocalSound(_ word: String) -> Bool {
+        let w = word.trimmingCharacters(in: .punctuationCharacters.union(.symbols))
+        return !w.isEmpty && w.wholeMatch(of: vocalSound) != nil
+    }
+
+    /// The line is only sounds, with no word a recogniser could hear ("Mmh?"): only hearing the
+    /// actor's voice can tell it was said.
+    public var isVocalSoundsOnly: Bool { !expected.isEmpty && expected.allSatisfy(Self.isVocalSound) }
+
+    /// A sound beside words that were heard counts as made (runs of sounds too), and the line's
+    /// progress carries past sounds at its end, so "Fine. Hmm." is done once "Fine" is heard.
+    static func forgiveVocalSounds(_ words: inout [Word], reached: inout Int) {
+        let sounds = words.map { isVocalSound($0.display) }
+        guard sounds.contains(true), sounds.contains(false), words.contains(where: \.isCorrect) else { return }
+        func forgivable(_ i: Int) -> Bool {
+            guard sounds[i], !words[i].isCorrect else { return false }
+            let before = i == 0 || words[i - 1].isCorrect
+            let after = i == words.count - 1 || words[i + 1].isCorrect
+            // Leading sounds wait for the word after them; the rest for the word before.
+            return i == 0 || (sounds[..<i].allSatisfy { $0 }) ? after : before
+        }
+        // Forward then back, so a run of sounds is forgiven from whichever side was heard.
+        for i in words.indices where forgivable(i) { words[i].status = .unclear }
+        for i in words.indices.reversed() where forgivable(i) { words[i].status = .unclear }
+        if reached < words.count, words[reached...].allSatisfy({ $0.isCorrect || sounds[$0.id] }),
+           reached > 0, words[reached - 1].isCorrect {
+            for i in reached..<words.count where !words[i].isCorrect { words[i].status = .unclear }
+            reached = words.count
         }
     }
 

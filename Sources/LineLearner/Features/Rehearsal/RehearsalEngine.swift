@@ -475,6 +475,8 @@ final class RehearsalEngine {
                 requestHint()
             }
 
+            // A line that's only a sound ("Mmh?") is said once your voice is heard: no recogniser writes it down.
+            if listener.heardSpeech, tracker.heardVoice() { live = tracker.result; lastWord = Date() }
             var now = LineEnding.Moment(result: tracker.result)
             now.recognising = listener.recognitionAvailable
             now.heardSpeech = listener.heardSpeech
