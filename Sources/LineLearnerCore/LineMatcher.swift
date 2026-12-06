@@ -534,6 +534,9 @@ public struct LineMatcher: Sendable {
 public enum MemoryLevel: Int, Codable, CaseIterable, Sendable, Identifiable {
     case full, firstLetters, blurred, hidden
 
+    /// What sizes every masked word in Hidden: one width for all, so word lengths give nothing away.
+    public static let hiddenPlaceholder = "xxxx"
+
     public var id: Int { rawValue }
 
     public var label: String {

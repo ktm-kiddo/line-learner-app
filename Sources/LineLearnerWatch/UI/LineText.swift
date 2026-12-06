@@ -43,7 +43,8 @@ struct MaskedLine: View {
         case .blurred:
             Text(word).foregroundStyle(.primary.opacity(0.75)).blur(radius: fontSize * 0.22)
         case .hidden:
-            Text(word).hidden()
+            // Every hidden word is the same size: a word's length is a strong clue to what it is.
+            Text(MemoryLevel.hiddenPlaceholder).hidden()
                 .background(Capsule().fill(color.opacity(0.3)).padding(.vertical, fontSize * 0.2))
         }
     }
