@@ -54,7 +54,11 @@ struct LineLearnerApp: App {
                 .onAppear { appDelegate.model = model }
                 .onChange(of: model.theme, initial: true) { _, theme in theme.apply() }
                 // The first launch comes with a scene to try, and the tutorial.
-                .task { if AutoTest.scenario == nil { await model.welcomeIfFresh() } }
+                .task {
+                    guard AutoTest.scenario == nil else { return }
+                    await model.preferExpressiveSiriVoices() // before the sample scene is cast
+                    await model.welcomeIfFresh()
+                }
                 .sheet(isPresented: $model.showTutorial) { TutorialView().environment(model).themed(model.theme) }
         }
         .windowToolbarStyle(.unified)

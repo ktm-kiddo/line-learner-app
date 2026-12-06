@@ -190,6 +190,16 @@ final class AppModel {
     /// The tutorial: shown the first time, and from the Help menu.
     var showTutorial = false
 
+    /// On a Mac with Siri's expressive voices, new scripts are cast with them (through the Apple
+    /// voices, where they rank first). Done once, the first time they're found: a default chosen
+    /// in Settings after that is kept. Scripts you already have keep their voices.
+    func preferExpressiveSiriVoices() async {
+        let key = "switchedToExpressiveSiri"
+        guard !UserDefaults.standard.bool(forKey: key), await SiriAssistantVoices.hasExpressiveVoices() else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        settings.defaultProviderID = AppleSpeechProvider.providerID
+    }
+
     /// The first time the app opens, it comes with a short scene to try, and the tutorial.
     func welcomeIfFresh() async {
         guard !settings.hasWelcomed else { return }

@@ -31,6 +31,16 @@ nonisolated enum SiriAssistantVoices {
         var name: String
         var type: Int
         var gender: Int
+
+        /// Siri's expressive voices (macOS 27, on Macs with M3 or later and 12 GB of memory): a
+        /// generation built on Apple's on-device language model ("fmvoice", type 7), and far more
+        /// natural than the voices before.
+        var isExpressive: Bool { type >= 7 }
+    }
+
+    /// This Mac has Siri's expressive voices downloaded.
+    static func hasExpressiveVoices() async -> Bool {
+        await downloaded().contains { $0.isExpressive && $0.language.hasPrefix("en") }
     }
 
     /// Downloaded Siri voices, newest engine generation of each, English (or the user's language).
@@ -55,8 +65,10 @@ nonisolated enum SiriAssistantVoices {
             name: "Siri · \(displayName(v))",
             gender: v.gender == 1 ? .male : v.gender == 2 ? .female : .unknown,
             locale: v.language,
-            quality: 6, // above Apple's Premium voices, so casting reaches for them first
-            detail: region + (v.gender == 3 ? " · Gender-neutral" : "")
+            // Above Apple's Premium voices, so casting reaches for them first; the expressive
+            // generation above the rest.
+            quality: v.isExpressive ? 7 : 6,
+            detail: region + (v.isExpressive ? " · Expressive" : "") + (v.gender == 3 ? " · Gender-neutral" : "")
         )
     }
 
@@ -296,6 +308,7 @@ nonisolated enum SiriAssistantVoices {
     static func isSiriAssistantVoice(_ id: String) -> Bool { id.hasPrefix(idPrefix) }
 
     static var isAvailable: Bool { false }
+    static func hasExpressiveVoices() async -> Bool { false }
 
     struct Voice: Sendable, Hashable {
         var language: String
