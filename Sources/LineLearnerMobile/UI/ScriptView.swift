@@ -15,6 +15,7 @@ struct ScriptView: View {
     /// is still scrolling to follow it).
     @State private var jumpEdge: VerticalEdge?
     @State private var coasting = CoastingStopper()
+    @State private var reading = ReadingClock()
 
     /// The widest the script gets.
     static let pageWidth: CGFloat = 700
@@ -92,8 +93,14 @@ struct ScriptView: View {
                     visibleBlocks = Set(ids)
                     firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
                 }
+                .onScrollPhaseChange { _, phase in
+                    // Only your own scrolling: following the current line is `.animating`.
+                    if phase == .interacting || phase == .decelerating || phase == .tracking { reading.userScrolled() }
+                }
                 .onChange(of: engine.currentBlockID) { _, id in
-                    guard let id, engine.scriptID == script.id else { return }
+                    // Follows the rehearsal, unless you're reading somewhere else: then the Current
+                    // Line button brings you back, and following resumes after a while untouched.
+                    guard let id, engine.scriptID == script.id, !reading.isReading else { return }
                     withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
                 }
                 .task {
@@ -105,6 +112,7 @@ struct ScriptView: View {
                     CurrentLineButton(edge: jumpEdge) {
                         // A page still coasting from a flick would carry on past the scroll otherwise.
                         coasting.stop()
+                        reading.resumeFollowing()
                         withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
                     }
                     .padding(.trailing, 16)
@@ -242,6 +250,17 @@ private struct TitleHeader: View {
         .padding(.top, 12)
         .padding(.bottom, 4)
     }
+}
+
+/// When you last scrolled the page yourself: for a while after, it doesn't follow the rehearsal.
+/// A plain object, so scrolling never redraws the page through it.
+@MainActor
+final class ReadingClock {
+    static let followPause: TimeInterval = 5
+    private var lastUserScroll = Date.distantPast
+    var isReading: Bool { Date().timeIntervalSince(lastUserScroll) < Self.followPause }
+    func userScrolled() { lastUserScroll = Date() }
+    func resumeFollowing() { lastUserScroll = .distantPast }
 }
 
 /// Stops the page coasting after a flick. SwiftUI has no way to, and while it coasts it overrides

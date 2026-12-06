@@ -17,6 +17,8 @@ final class VoiceService {
     private(set) var cacheBytes: Int64 = 0
     /// Bumped when a recording is saved or removed, so lines showing a recording redraw.
     var recordingsVersion = 0
+    /// The recordings folder's file names, as of a `recordingsVersion` (see `hasRecording`).
+    @ObservationIgnored var recordedNames: (version: Int, names: Set<String>) = (-1, [])
     /// Bumped on signing in or out of OpenRouter. The key itself isn't observable, so anything
     /// showing which voices are ready (the Cast panel, the voice pickers) watches this instead.
     private(set) var signInVersion = 0

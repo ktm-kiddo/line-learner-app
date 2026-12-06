@@ -4,9 +4,10 @@ import LineLearnerCore
 struct ScriptReaderView: View {
     @Environment(AppModel.self) private var model
     let script: Script
-    /// The lines on screen, and the topmost one's index, for the jump-back button.
-    @State private var visibleBlocks: Set<UUID> = []
-    @State private var firstVisibleIndex = 0
+    /// What's on screen and how the reader is scrolling. A plain object, not view state: it
+    /// changes many times a second while scrolling, and as state it re-ran this whole view (and
+    /// re-checked every line of a long script) on each change, which is what made scrolling lag.
+    @State private var tracker = ScrollTracker()
 
     var body: some View {
         let engine = model.engine
@@ -45,18 +46,22 @@ struct ScriptReaderView: View {
             .scrollContentBackground(.hidden)
             .background(CanvasBackground())
             .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
-                visibleBlocks = Set(ids)
-                firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
+                tracker.visible(ids, in: script)
+                updateCurrentLineButton()
             }
-            // Shown once the line has been off screen a moment, not while the page scrolls to follow it.
-            .task(id: offscreenEdge) {
-                let edge = offscreenEdge
-                if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
-                model.currentLineIsAbove = edge.map { $0 == .top }
+            .onScrollPhaseChange { _, phase in
+                // Only the reader's own scrolling: following the current line is `.animating`.
+                if phase == .interacting || phase == .decelerating || phase == .tracking { tracker.userScrolled() }
             }
-            .onDisappear { model.currentLineIsAbove = nil }
+            .onDisappear {
+                tracker.cancelPending()
+                model.currentLineIsAbove = nil
+            }
             .onChange(of: engine.currentBlockID) { _, id in
-                guard let id else { return }
+                updateCurrentLineButton()
+                // Follows the rehearsal, unless you're reading somewhere else: then the Current
+                // Line button brings you back, and following resumes after a while untouched.
+                guard let id, !tracker.isReading else { return }
                 withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38)) }
             }
             .onAppear {
@@ -66,6 +71,7 @@ struct ScriptReaderView: View {
             }
             .onChange(of: model.scrollTarget) { _, id in
                 guard let id else { return }
+                tracker.resumeFollowing() // asked for (Current Line, a scene, a search): follow again
                 // Scenes land at the top; a single line (search, a new line) in the middle of the view.
                 let heading = script.blocks.first { $0.id == id }?.kind == .sceneHeading
                 withAnimation(.smooth) { proxy.scrollTo(id, anchor: heading ? .top : UnitPoint(x: 0.5, y: 0.38)) }
@@ -74,12 +80,75 @@ struct ScriptReaderView: View {
         }
     }
 
-    /// Where the current line is if it isn't on screen: above or below.
-    private var offscreenEdge: VerticalEdge? {
+    /// Shows the Current Line button once the line has been off screen a moment (not while the
+    /// page scrolls to follow it), pointing up or down to it.
+    private func updateCurrentLineButton() {
         let engine = model.engine
-        guard engine.scriptID == script.id, let id = engine.currentBlockID, !visibleBlocks.isEmpty,
-              !visibleBlocks.contains(id), let index = script.index(ofBlock: id) else { return nil }
-        return index < firstVisibleIndex ? .top : .bottom
+        let edge = engine.scriptID == script.id ? tracker.edge(of: engine.currentBlockID, in: script) : nil
+        tracker.debounce(edge) { model.currentLineIsAbove = $0.map { $0 == .top } }
+    }
+}
+
+/// Where the reader is in a script, kept out of SwiftUI's state (see `ScriptReaderView.tracker`).
+@MainActor
+final class ScrollTracker {
+    /// After you scroll by hand, the page stops following the rehearsal for this long.
+    static let followPause: TimeInterval = 5
+
+    private var visibleIDs: Set<UUID> = []
+    private var firstVisible = 0
+    private var lastUserScroll = Date.distantPast
+    private var shownEdge: VerticalEdge??
+    private var pending: Task<Void, Never>?
+    /// Block positions, rebuilt only when the script's lines change.
+    private var indexByID: [UUID: Int] = [:]
+    private var indexedVersion: (Date, Int)?
+
+    /// Scrolled by hand recently: don't pull the page away from what's being read.
+    var isReading: Bool { Date().timeIntervalSince(lastUserScroll) < Self.followPause }
+
+    func userScrolled() { lastUserScroll = Date() }
+    func resumeFollowing() { lastUserScroll = .distantPast }
+
+    func visible(_ ids: [UUID], in script: Script) {
+        index(script)
+        visibleIDs = Set(ids)
+        firstVisible = ids.compactMap { indexByID[$0] }.min() ?? 0
+    }
+
+    /// Whether a line is off screen, above or below; nil when it's showing (or unknown).
+    func edge(of id: UUID?, in script: Script) -> VerticalEdge? {
+        index(script)
+        guard let id, !visibleIDs.isEmpty, !visibleIDs.contains(id), let index = indexByID[id] else { return nil }
+        return index < firstVisible ? .top : .bottom
+    }
+
+    /// Reports `edge` after a moment if it's still the same; nil (back on screen) at once.
+    func debounce(_ edge: VerticalEdge?, apply: @escaping (VerticalEdge?) -> Void) {
+        guard shownEdge != .some(edge) else { return }
+        pending?.cancel()
+        guard edge != nil else {
+            shownEdge = .some(nil)
+            apply(nil)
+            return
+        }
+        pending = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(0.8))) != nil, let self else { return }
+            self.shownEdge = .some(edge)
+            apply(edge)
+        }
+    }
+
+    func cancelPending() {
+        pending?.cancel()
+        shownEdge = nil
+    }
+
+    private func index(_ script: Script) {
+        let version = (script.updatedAt, script.blocks.count)
+        guard indexedVersion.map({ $0 != version }) ?? true else { return }
+        indexByID = Dictionary(script.blocks.indices.map { (script.blocks[$0].id, $0) }, uniquingKeysWith: { a, _ in a })
+        indexedVersion = version
     }
 }
 
@@ -205,7 +274,7 @@ struct BlockRow: View {
         }
             .contentShape(Rectangle())
             .overlay(alignment: .topTrailing) {
-                if model.voices.recording(forBlock: block) != nil {
+                if model.voices.hasRecording(forBlock: block) {
                     Image(systemName: "mic.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)

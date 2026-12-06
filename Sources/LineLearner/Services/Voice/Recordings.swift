@@ -61,6 +61,18 @@ extension VoiceService {
         return recordingRequest(forBlock: block).flatMap(cachedURL)
     }
 
+    /// Whether a line has a take, for drawing it: from a listing of the recordings folder made
+    /// once per change, not a file-system check every time a line of a long script is drawn.
+    func hasRecording(forBlock block: Block) -> Bool {
+        let version = recordingsVersion // redraws when a take is saved or removed
+        guard let request = recordingRequest(forBlock: block) else { return false }
+        if recordedNames.version != version {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.recordingsDirectory.path)) ?? []
+            recordedNames = (version, Set(names))
+        }
+        return recordedNames.names.contains(fileURL(for: request).lastPathComponent)
+    }
+
     /// Files a finished take for a line, replacing any earlier one (and its sped-up copies).
     func saveRecording(_ take: URL, for request: SpeechRequest) throws {
         let target = fileURL(for: request)
