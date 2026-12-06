@@ -227,7 +227,10 @@ enum SnapshotRunner {
                 check(abs(spedDuration - duration / 1.5) < 0.1, String(format: "offline 1.5× speed: %.2fs → %.2fs", duration, spedDuration))
                 // Rehearsal speed: a stretched copy made once, then reused; 1× plays the clip itself.
                 let fast = try await model.voices.playable(url, rate: 1.15)
-                check(abs(ClipPlayer.duration(of: fast) - duration / 1.15) < 0.05 && fast != url,
+                // The clip's length at that speed, or a little over where its last sound runs on
+                // (never under: a copy that stops short has lost the end of the last word).
+                let over = ClipPlayer.duration(of: fast) - duration / 1.15
+                check(over > -0.01 && over < 0.26 && fast != url,
                       String(format: "1.15× rehearsal copy: %.2fs → %.2fs", duration, ClipPlayer.duration(of: fast)))
                 let again1 = Date()
                 let reused = try await model.voices.playable(url, rate: 1.15)

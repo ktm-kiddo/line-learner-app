@@ -141,6 +141,14 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- **Lines no longer stop short on a click.** At any speed but 1×, the end of a line's last
+  word was cut off (60 to 115 ms of it) and the line stopped mid-sound, with a click; lines
+  with no silence after them, as Breeze's have, were hit most. Sped-up copies now keep the
+  whole line, and the copies made before are made again the first time each line plays. On
+  top of that, every clip's two ends are eased in and out (4 ms, 20 ms) wherever it's played
+  or written: rehearsals on Mac, iPhone and Watch, Create Audio Track, and the clips sent to
+  the watch. A voice that stops mid-wave no longer clicks either.
+
 - Switching between Listen and Perform (or changing who you play, Cue Drill or Silence My
   Lines) while a line is being read no longer starts that line again from the beginning. It's
   read to the end, and the rehearsal carries on from the next line in the new mode.
