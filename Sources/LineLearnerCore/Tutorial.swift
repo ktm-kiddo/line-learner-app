@@ -54,8 +54,8 @@ public enum Tutorial {
             Page(symbol: "eye.slash",
                  title: "Hide Your Lines",
                  body: mac
-                    ? "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The brain button on the rehearsal bar sets how much shows."
-                    : "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The brain button sets how much shows."),
+                    ? "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The button right of play on the rehearsal bar sets how much shows, and pictures the setting it’s on."
+                    : "As you learn a part, hide more of it: full text, then first letters, then nothing at all. The button right of play sets how much shows, and pictures the setting it’s on."),
             elsewhere,
             Page(symbol: "play.circle",
                  title: "Try It Now",

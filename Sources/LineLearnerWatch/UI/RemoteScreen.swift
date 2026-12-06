@@ -204,7 +204,7 @@ struct RemoteFace: View {
                 RoundButton(label: "Previous line", symbol: "backward.fill") { send(.previous) }
                 Spacer(minLength: 0)
                 RoundButton(label: remote.isActive ? "Pause" : "Play", symbol: remote.isActive ? "pause.fill" : "play.fill",
-                            color: Theme.accent, size: 50, isProminent: true) { send(.playPause) }
+                            color: Theme.accent, size: 50) { send(.playPause) }
                     .primaryGesture()
                 Spacer(minLength: 0)
                 RoundButton(label: "Next line", symbol: "forward.fill") { send(.next) }

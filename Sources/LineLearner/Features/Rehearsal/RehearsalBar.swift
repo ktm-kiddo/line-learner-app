@@ -147,15 +147,14 @@ private struct CenterControl: View {
                 Button { engine.togglePlayPause(for: script.id) } label: {
                     ZStack {
                         Circle()
-                            .fill(Theme.go.gradient)
+                            .fill(Theme.go.opacity(0.2))
                             .frame(width: 58, height: 58)
-                            .shadow(color: Theme.go.opacity(0.45), radius: engine.isActive ? 4 + 10 * engine.player.level : 6, y: 2)
                         if engine.phase == .preparing {
-                            ProgressView().controlSize(.small).tint(.white)
+                            ProgressView().controlSize(.small).tint(Theme.go)
                         } else {
                             Image(systemName: engine.isActive ? "pause.fill" : "play.fill")
                                 .font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.go)
                                 .offset(x: engine.isActive ? 0 : 2)
                                 .contentTransition(.symbolEffect(.replace))
                         }
@@ -264,8 +263,7 @@ private struct MemoryMenu: View {
             .pickerStyle(.inline)
             Text("Applies in Perform mode. Click a hidden line to peek.")
         } label: {
-            Image(systemName: "brain")
-                .font(.system(size: 16, weight: .semibold))
+            MemoryLevelGlyph(level: settings.memoryLevel)
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(settings.memoryLevel == .full ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(Theme.listening.opacity(0.18))))
                 .foregroundStyle(settings.memoryLevel == .full ? Color.primary : Theme.listening)

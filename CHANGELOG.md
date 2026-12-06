@@ -28,6 +28,12 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **Quieter play button, and a line button that shows its setting.** Play / pause on the
+  rehearsal bar is a pale green circle with a green symbol instead of a glowing gradient (Mac,
+  iPhone; the Watch remote's play button is tinted the same way). The button beside it, which
+  sets how much of your lines to show, is no longer a brain: it pictures the current setting
+  (lines of text, first letters and dots, a smudge, or dots only).
+
 - **Shared scripts are `.greenroom` files.** Send Script and Send Script with Audio both save a
   `.greenroom` file (the app tells a script from a script with audio by what's inside). Files
   sent by earlier versions, `.linelearner` and `.linelearnerpack`, still open on Mac and iPhone.
