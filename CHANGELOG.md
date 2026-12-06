@@ -12,6 +12,14 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ## [Unreleased]
 
+### Added
+
+- **Send Script with Audio…** (Mac), beside Send Script in the Export menu and a script's
+  right-click menu: packs the script with all the audio already made for it into one file,
+  showing its progress, then opens the share menu (AirDrop, Messages, Mail). The iPhone or
+  other Mac plays every line without making it again. Send Script on its own still sends just
+  the script.
+
 ### Removed
 
 - The Ghost Light and Curtain Up themes. Anyone using one moves to the nearest theme left:
@@ -19,10 +27,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 - From a line's menu (Mac): Rehearse This Scene, Rehearse This Act and Merge with Previous,
   and the greyed-out “Voice Audio Not Made Yet” (Regenerate Voice Audio only appears once
   there's audio to regenerate).
-- **Export** (Mac) is down to two choices: **Send Script** (AirDrop, Messages, Mail) and
-  **Export Audio**. Gone: “Greenroom File”, which saved the same file as Send Script; Fountain
-  Screenplay; Sides with My Lines Marked; and Share Script with Audio. A `.linelearnerpack`
-  someone already sent you still opens. The Export button's icon is also centred now.
+- **Export** (Mac) is down to **Send Script** (AirDrop, Messages, Mail), **Send Script with
+  Audio** and **Export Audio**. Gone: “Greenroom File”, which saved the same file as Send Script;
+  Fountain Screenplay; and Sides with My Lines Marked. The Export button's icon is also centred now.
 - **Re-analyse Script** (Mac). It rebuilt every line from the original text, throwing away
   any fixes made by hand, and was rarely what anyone wanted. The toolbar's analysis menu is now
   a single button, shown only while some blocks need checking, that jumps to the first one.

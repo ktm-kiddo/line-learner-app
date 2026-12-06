@@ -35,6 +35,8 @@ final class AppModel {
     var showImport = false
     var showExport = false
     var showPrepareAudio = false
+    /// The script "Send Script with Audio" is packing, for its sheet.
+    var sendingWithAudio: UUID?
     var showFind = false
     /// What Find Line is searching for. Kept here, not in the view that opens it: the search lives in a
     /// toolbar popover, which doesn't redraw when its parent's state changes (stale results).

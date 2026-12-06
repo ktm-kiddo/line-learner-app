@@ -34,6 +34,9 @@ struct RootView: View {
         .sheet(isPresented: $model.showExport) {
             if let script = model.selectedScript { ExportView(script: script) }
         }
+        .sheet(isPresented: $model.sendingWithAudio.isPresent()) {
+            if let script = model.store.scripts.first(where: { $0.id == model.sendingWithAudio }) { SendWithAudioView(script: script) }
+        }
         .sheet(isPresented: $model.showPrepareAudio) {
             if let script = model.selectedScript { PrepareAudioView(script: script) }
         }
