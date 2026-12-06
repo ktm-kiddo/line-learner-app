@@ -66,6 +66,11 @@ targets' symlinks resolve through `/private/tmp`). Off-screen diagnostics (`--se
   targets, NSColor/UIColor dynamic providers, WatchConnectivity, Siri TTS callbacks), it traps with
   `dispatch_assert_queue` / EXC_BREAKPOINT. Build such closures in a `nonisolated static func` and
   hop back with `Task { @MainActor in … }` (see `MediaKeys.add`, `MediaKeys.muteHandler`).
+- **Don't hook AirPods/headset presses through `AVAudioApplication`'s input-mute handler.** macOS
+  calls it for mute-state changes too (e.g. as the mic opens), and setting the mute state from it
+  re-triggers it: Perform mode flipped between paused and playing until it was removed (0db43bf).
+  Anything touching audio hardware or the mic must be tried by the user on real hardware before
+  it's relied on; say so rather than assume.
 - **Saved data must stay readable across versions.** Scripts travel between castmates' devices.
   New `Block`/`Script`/`Role` fields are optional with `decodeIfPresent` defaults (see "Tolerant
   decoding" in `Model.swift`). Settings migrations keep the old look (e.g. `AppTheme.formerAppearance`).
