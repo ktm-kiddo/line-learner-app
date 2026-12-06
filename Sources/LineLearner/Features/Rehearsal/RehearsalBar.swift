@@ -188,8 +188,7 @@ private struct SkipToMyLineButton: View {
     var body: some View {
         let nobody = script.myCharacterIDs.isEmpty
         Button { model.engine.skipToMyNextLine(in: script.id) } label: {
-            Image(systemName: "forward.end.fill")
-                .font(.system(size: 15, weight: .semibold))
+            SkipToMyLineGlyph(size: 22)
                 .frame(width: 46, height: 46)
                 .contentShape(Circle())
         }

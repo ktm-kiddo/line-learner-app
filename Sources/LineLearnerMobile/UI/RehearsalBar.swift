@@ -34,8 +34,7 @@ struct RehearsalBar: View {
                     // Up here, not among the transport buttons, so play stays in the middle.
                     if !script.myCharacterIDs.isEmpty {
                         Button { engine.skipToMyNextLine(in: script.id) } label: {
-                            Image(systemName: "forward.end.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                            SkipToMyLineGlyph(size: 20)
                                 .frame(width: 44, height: 32)
                                 .background(Capsule().fill(.quaternary.opacity(0.6)))
                                 .contentShape(Capsule())
