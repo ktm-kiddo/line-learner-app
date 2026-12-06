@@ -120,17 +120,9 @@ Building it needs Xcode (with an iOS SDK) and an Apple Developer account:
    the bundle identifier `org.linelearner.LineLearner` isn't available, change it to one of your own.
 3. Pick your iPhone as the destination and press Run. iOS 26 or later.
 
-**Greenroom Supporter.** A one-time $4.99 in-app purchase (a non-consumable,
-`org.linelearner.LineLearner.supporter`) unlocks the Apple Watch app and three themes, Ghost Light,
-Prompt Book and Curtain Up (on iPhone: Settings → Support Greenroom, or Settings → Theme; on the Mac:
-Settings → Theme and Support). Everything else is free. One purchase covers the Mac, iPhone and
-watch. The Mac can only sell it once it's distributed through the Mac App Store; to preview the Mac
-themes before then, run a debug build with `LL_SUPPORTER=1 swift run`, or
-`LL_SNAPSHOT_THEMES=1 LineLearner --snapshot <folder>` to render them off-screen. Until it's bought, the watch shows what it unlocks and can buy it itself, and the phone sends
-it no scripts. Run from Xcode, the purchase is sold by
-`Mobile/Supporter.storekit` instead of the App Store, so it can be bought, refunded and restored
-under Debug → StoreKit → Manage Transactions. In the Simulator, `SIMCTL_CHILD_LL_SUPPORTER=1` (or 0)
-skips the store entirely.
+**Free, all of it.** Greenroom has no purchases, subscriptions or ads: the Apple Watch app and
+every theme (Ghost Light, Prompt Book, Curtain Up) come with it. To render the Mac themes
+off-screen, run `LL_SNAPSHOT_THEMES=1 LineLearner --snapshot <folder>`.
 
 Packages shared before the iPhone app existed have no clip index (`clips.json`), so the phone can't
 tell which audio belongs to which line; share them again from an updated Mac app.

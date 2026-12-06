@@ -17,8 +17,6 @@ struct PrivacyView: View {
          "The voices run on this \(Screen.deviceName): nothing you rehearse is sent anywhere to be read aloud. They're downloaded once, when you ask, from the sherpa-onnx project on GitHub, which sees the request as any website would."),
         ("Apple Watch",
          "Your iPhone sends your scripts and their audio straight to your own Apple Watch, and the watch sends back the controls you press."),
-        ("Greenroom Supporter",
-         "The purchase is handled by Apple through the App Store. Greenroom is only told whether it's been bought."),
     ]
 
     var body: some View {

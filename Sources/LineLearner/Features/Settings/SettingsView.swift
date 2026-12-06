@@ -11,17 +11,15 @@ struct SettingsView: View {
     }
 
     /// Tab numbers, also used to open Settings on a tab (`AppModel.settingsTab`).
-    static let rehearsalTab = 0, voicesTab = 1, storageTab = 2, themeTab = 3, supportTab = 4
-    static let allTabs = [rehearsalTab, voicesTab, storageTab, themeTab, supportTab]
+    static let rehearsalTab = 0, voicesTab = 1, storageTab = 2, themeTab = 3
+    static let allTabs = [rehearsalTab, voicesTab, storageTab, themeTab]
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("Rehearsal", systemImage: "theatermasks", value: Self.rehearsalTab) { RehearsalSettings() }
             Tab("Voices", systemImage: "waveform", value: Self.voicesTab) { VoiceSettings() }
             Tab("Storage", systemImage: "externaldrive", value: Self.storageTab) { Form { SavedAudioSection() }.formStyle(.grouped) }
-            Tab("Theme", systemImage: "paintpalette", value: Self.themeTab) { ThemeSettings { tab = Self.supportTab } }
-            // Last, like the Support button at the bottom of the iPhone's Settings.
-            Tab("Support", systemImage: "heart.fill", value: Self.supportTab) { SupporterSettings() }
+            Tab("Theme", systemImage: "paintpalette", value: Self.themeTab) { ThemeSettings() }
         }
         .frame(width: 600, height: 560)
         .onAppear { if let wanted = model.settingsTab { tab = wanted; model.settingsTab = nil } }

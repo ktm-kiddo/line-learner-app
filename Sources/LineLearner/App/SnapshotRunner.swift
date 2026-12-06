@@ -613,7 +613,7 @@ enum SnapshotRunner {
         model.engine.mode = .listen
         model.engine.jump(to: parentLine.id, in: script.id)
         await snap(RootView(), model: model, size: CGSize(width: 1440, height: 920), name: "listen", in: dir)
-        // LL_SNAPSHOT_THEMES=1: the window and the Theme settings in each theme, and the Support tab.
+        // LL_SNAPSHOT_THEMES=1: the window and the Theme settings in each theme, and the tutorial.
         if ProcessInfo.processInfo.environment["LL_SNAPSHOT_THEMES"] != nil {
             for theme in AppTheme.allCases {
                 theme.apply()
@@ -622,7 +622,6 @@ enum SnapshotRunner {
                            name: "theme-\(theme.rawValue)-settings", in: dir, theme: theme)
             }
             NSApp.appearance = nil
-            await snap(SettingsView(tab: SettingsView.supportTab), model: model, size: CGSize(width: 600, height: 560), name: "support", in: dir)
             await snap(TutorialView(), model: model, size: CGSize(width: 560, height: 440), name: "tutorial", in: dir)
             return
         }

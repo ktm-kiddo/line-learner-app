@@ -12,13 +12,11 @@ final class PhoneModel {
     let library: Library
     let voices: Voices
     let engine: RehearsalEngine
-    let supporter: Supporter
     /// Kokoro's voices: downloading them, and whether they're here.
     let kokoro: KokoroInstaller
 
-    /// The theme on screen: the one chosen, unless it's a supporter's theme and the purchase isn't
-    /// (or is no longer) owned.
-    var theme: AppTheme { AppTheme.shown(settings.theme, isSupporter: supporter.isSupporter) }
+    /// The theme on screen.
+    var theme: AppTheme { settings.theme }
 
     /// Navigation: the open script, if any.
     var path: [UUID] = [] {
@@ -65,8 +63,6 @@ final class PhoneModel {
 
     init(root: URL? = nil, defaults: UserDefaults = .standard, connectsToWatch: Bool = false) {
         settings = Settings(defaults: defaults)
-        // Only the app itself (the one model that talks to the watch) talks to the App Store.
-        supporter = Supporter(defaults: defaults, connectsToStore: connectsToWatch)
         library = Library(root: root)
         voices = Voices(library: library, settings: settings)
         engine = RehearsalEngine(library: library, voices: voices, settings: settings)

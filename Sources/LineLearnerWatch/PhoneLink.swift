@@ -22,21 +22,6 @@ final class PhoneLink: NSObject {
         model.transmit = { [weak self] in self?.send($0) }
         session.delegate = self
         session.activate()
-        observeSupporter()
-    }
-
-    /// Bought here on the watch (or refunded): tell the phone, which hears from its own App Store
-    /// only later. Only this watch's own purchase, never what the phone said, so a refund can't
-    /// be kept alive by each side repeating the other.
-    private func observeSupporter() {
-        withObservationTracking {
-            _ = model.supporter.isSupporter
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.observeSupporter()
-                self?.publishHave()
-            }
-        }
     }
 
     private func send(_ command: RemoteCommand) {
@@ -55,11 +40,10 @@ final class PhoneLink: NSObject {
         }
     }
 
-    /// Tells the phone which scripts are here (it sends the ones that aren't), and whether
-    /// Greenroom Supporter was bought on this watch.
+    /// Tells the phone which scripts are here (it sends the ones that aren't).
     private func publishHave() {
         guard session.activationState == .activated else { return }
-        try? session.updateApplicationContext([WatchSync.Key.have: model.store.have, WatchSync.Key.supporter: model.supporter.isSupporter])
+        try? session.updateApplicationContext([WatchSync.Key.have: model.store.have])
     }
 
     private func apply(manifest data: Data?) {
@@ -117,12 +101,6 @@ final class PhoneLink: NSObject {
         model.received(audio: data, of: script, version: version, index: bundle, count: bundles)
     }
 
-    /// Whether the phone says Greenroom Supporter, which unlocks this app, has been bought.
-    /// (Phones from before it existed don't say.)
-    private func heard(supporter: Bool?) {
-        if let supporter, supporter != model.phoneSaysSupporter { model.phoneSaysSupporter = supporter }
-    }
-
     private func reachabilityChanged() {
         model.isReachable = session.activationState == .activated && session.isReachable
         if model.isReachable {
@@ -137,9 +115,7 @@ final class PhoneLink: NSObject {
 extension PhoneLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let manifest = session.receivedApplicationContext[WatchSync.Key.manifest] as? Data
-        let supporter = session.receivedApplicationContext[WatchSync.Key.supporter] as? Bool
         Task { @MainActor in
-            self.heard(supporter: supporter)
             self.apply(manifest: manifest)
             self.publishHave()
             self.reachabilityChanged()
@@ -152,9 +128,7 @@ extension PhoneLink: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let manifest = applicationContext[WatchSync.Key.manifest] as? Data
-        let supporter = applicationContext[WatchSync.Key.supporter] as? Bool
         Task { @MainActor in
-            self.heard(supporter: supporter)
             self.apply(manifest: manifest)
         }
     }
@@ -174,9 +148,7 @@ extension PhoneLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         if let data = message[WatchSync.Key.state] as? Data {
             let manifest = message[WatchSync.Key.manifest] as? Data
-            let supporter = message[WatchSync.Key.supporter] as? Bool
             Task { @MainActor in
-                self.heard(supporter: supporter)
                 if let state = WatchSync.decode(RemoteState.self, from: data) { self.model.remote = state }
                 self.apply(manifest: manifest)
             }

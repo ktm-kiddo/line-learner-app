@@ -12,15 +12,6 @@ public struct LineLearnerWatchRootView: View {
     public static func prepare() { _ = WatchModel.shared }
 
     public var body: some View {
-        if model.isUnlocked {
-            app
-        } else {
-            LockedScreen()
-                .environment(model)
-        }
-    }
-
-    private var app: some View {
         NavigationStack(path: $model.path) {
             LibraryScreen()
                 .navigationDestination(for: Route.self) { route in

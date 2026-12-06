@@ -74,8 +74,4 @@ struct WatchSnapshotTests {
         try save(VStack(spacing: 12) { face.page; face.controls }, as: "player-your-line")
     }
 
-    @Test func locked() throws {
-        try save(LockedFace(price: "$4.99").page, as: "locked")
-    }
-
 }

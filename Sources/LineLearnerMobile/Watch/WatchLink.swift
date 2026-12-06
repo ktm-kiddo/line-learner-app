@@ -43,25 +43,7 @@ final class WatchLink: NSObject {
         WCSession.default.activate()
         observeLibrary()
         observeRehearsal()
-        observeSupporter()
         #endif
-    }
-
-    /// The watch app comes with Greenroom Supporter: until it's bought, the watch hears only that.
-    /// Bought on the watch counts too: this phone's App Store may not have heard yet.
-    private var isUnlocked: Bool { model.supporter.isSupporter || watchSaysSupporter }
-
-    /// Whether the watch's own App Store says Greenroom Supporter was bought.
-    private var watchSaysSupporter = false {
-        didSet {
-            guard watchSaysSupporter != oldValue else { return }
-            #if canImport(WatchConnectivity)
-            sync()
-            sendState(force: true)
-            #endif
-            // And ask this phone's App Store, so the themes here unlock too.
-            if watchSaysSupporter { Task { await model.supporter.refresh() } }
-        }
     }
 
     /// The manifest of a library, and each script's payload, reusing what's already encoded.
@@ -90,7 +72,6 @@ final class WatchLink: NSObject {
     /// The watch asked for a script's audio. `have`: the bundles of `version` it already has.
     func download(_ scriptID: UUID, version: String?, have: Set<Int>) {
         #if canImport(WatchConnectivity)
-        guard isUnlocked else { return }
         downloads[scriptID]?.cancel()
         downloads[scriptID] = Task { [weak self] in
             await self?.sendAudio(of: scriptID, version: version, have: have)
@@ -192,13 +173,8 @@ final class WatchLink: NSObject {
 
     private func sync() {
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-        guard isUnlocked else {
-            // No manifest, so the watch keeps what it has (in case the purchase is only being re-checked).
-            try? session.updateApplicationContext([WatchSync.Key.supporter: false])
-            return
-        }
         let manifest = manifest(of: model.library.scripts)
-        try? session.updateApplicationContext([WatchSync.Key.manifest: WatchSync.encode(manifest), WatchSync.Key.supporter: true])
+        try? session.updateApplicationContext([WatchSync.Key.manifest: WatchSync.encode(manifest)])
 
         // Transfers still waiting for the watch: drop those for scripts since deleted or changed.
         var waiting: [String: String] = [:]
@@ -226,7 +202,7 @@ final class WatchLink: NSObject {
 
     /// The watch app is open and asked for scripts outright, rather than wait for their files.
     private func watchWants(_ ids: [String]) {
-        guard isUnlocked, session.activationState == .activated, session.isReachable else { return }
+        guard session.activationState == .activated, session.isReachable else { return }
         _ = manifest(of: model.library.scripts)
         for id in ids {
             guard let uuid = UUID(uuidString: id), let entry = encoded[uuid] else { continue }
@@ -269,32 +245,17 @@ final class WatchLink: NSObject {
         if let problem { state.error = problem }
         guard force || state != lastState else { return }
         lastState = state
-        var message: [String: Any] = [WatchSync.Key.state: WatchSync.encode(state), WatchSync.Key.supporter: isUnlocked]
-        if withManifest, isUnlocked { message[WatchSync.Key.manifest] = WatchSync.encode(manifest(of: model.library.scripts)) }
+        var message: [String: Any] = [WatchSync.Key.state: WatchSync.encode(state)]
+        if withManifest { message[WatchSync.Key.manifest] = WatchSync.encode(manifest(of: model.library.scripts)) }
         session.sendMessage(message, replyHandler: nil, errorHandler: nil)
     }
 
     private func received(_ data: Data) {
         guard let command = WatchSync.decode(RemoteCommand.self, from: data) else { return }
-        guard isUnlocked || command == .state else {
-            return sendState(force: true, problem: "Unlock the Apple Watch app with Greenroom Supporter, in Settings on your iPhone.")
-        }
         let problem = model.perform(command)
         sendState(force: true, problem: problem, withManifest: command == .state)
     }
 
-    /// Bought (or refunded): tell the watch, and send it the scripts.
-    private func observeSupporter() {
-        withObservationTracking {
-            _ = model.supporter.isSupporter
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.observeSupporter()
-                self?.sync()
-                self?.sendState(force: true)
-            }
-        }
-    }
     #endif
 }
 
@@ -303,10 +264,8 @@ final class WatchLink: NSObject {
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let have = session.receivedApplicationContext[WatchSync.Key.have] as? [String: String]
-        let supporter = session.receivedApplicationContext[WatchSync.Key.supporter] as? Bool
         Task { @MainActor in
             if let have { self.sent = have }
-            self.watchSaysSupporter = supporter ?? false
             self.sync()
         }
     }
@@ -330,9 +289,7 @@ extension WatchLink: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         guard let have = applicationContext[WatchSync.Key.have] as? [String: String] else { return }
-        let supporter = applicationContext[WatchSync.Key.supporter] as? Bool
         Task { @MainActor in
-            self.watchSaysSupporter = supporter ?? false
             self.watchHas(have)
         }
     }

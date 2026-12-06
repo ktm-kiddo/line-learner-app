@@ -167,7 +167,5 @@ schemes:
         - LineLearnerUITests
     run:
       config: Debug
-      # The Supporter purchase, sold by Xcode instead of the App Store when run from Xcode.
-      storeKitConfiguration: Supporter.storekit
     archive:
       config: Release

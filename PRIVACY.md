@@ -30,10 +30,6 @@ Your iPhone sends your scripts and their audio straight to your own Apple Watch,
 
 On the Mac you can choose to sign in to OpenRouter for cloud voices. Only then, the text of the lines to be read aloud, and a short description of each character's voice, is sent to OpenRouter and the voice provider you picked, to make the audio. Their own privacy policies apply. Your OpenRouter key is kept on your Mac.
 
-## Purchases
-
-Greenroom Supporter is sold by Apple through the App Store. Greenroom is only told whether it's been bought.
-
 ## Contact
 
 Questions about this policy: CONTACT-EMAIL (fill in before publishing)

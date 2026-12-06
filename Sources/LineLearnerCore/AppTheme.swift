@@ -1,7 +1,6 @@
 import Foundation
 
-/// How the apps look. The first is free; the others come with Greenroom Supporter (see
-/// `Supporter`). They change colours and type only: every theme rehearses the same.
+/// How the apps look. All free. They change colours and type only: every theme rehearses the same.
 ///
 /// Plain colour values here, the same on every device; each app turns them into its own colours.
 public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
@@ -32,13 +31,6 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .promptBook: "Cream paper and printed type."
         case .curtainUp: "Dark velvet and brass."
         }
-    }
-
-    public var isFree: Bool { self == .standard }
-
-    /// The theme to draw: the chosen one, if it's free or you're a supporter.
-    public static func shown(_ chosen: AppTheme, isSupporter: Bool) -> AppTheme {
-        chosen.isFree || isSupporter ? chosen : .standard
     }
 
     public enum Appearance: Sendable { case system, light, dark }

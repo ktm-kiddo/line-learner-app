@@ -3,7 +3,7 @@
 <!--
 The Apple Watch app's privacy manifest (the watch app is its own bundle, so it has its own). Greenroom collects no data and doesn't track: scripts, recordings and
 speech stay on the device. It uses these APIs Apple asks a reason for:
-- UserDefaults: settings, and whether Greenroom Supporter was bought (CA92.1, this app's own).
+- UserDefaults: settings (CA92.1, this app's own).
 - File timestamps: a clip's modification date, to know a cached sound is unchanged (C617.1, files
   in the app's container).
 - System boot time: systemUptime and mach_absolute_time, for timing between audio events and

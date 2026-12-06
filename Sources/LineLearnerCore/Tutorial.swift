@@ -18,11 +18,11 @@ public enum Tutorial {
         case .mac:
             Page(symbol: "iphone.and.arrow.forward",
                  title: "Take It With You",
-                 body: "Choose Send Script in the Export menu and AirDrop it to your iPhone: Greenroom there reads it with the same voices. With Greenroom Supporter, it comes to your Apple Watch too.")
+                 body: "Choose Send Script in the Export menu and AirDrop it to your iPhone: Greenroom there reads it with the same voices, and it comes to your Apple Watch too.")
         case .iPhone:
             Page(symbol: "applewatch",
                  title: "On Your Wrist and Your Mac",
-                 body: "With Greenroom Supporter, rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac has the same voices, and can send its scripts here.")
+                 body: "Rehearse on your Apple Watch, phone or no phone. Greenroom on a Mac has the same voices, and can send its scripts here.")
         case .iPad:
             // An iPad can't pair with an Apple Watch.
             Page(symbol: "laptopcomputer.and.arrow.down",

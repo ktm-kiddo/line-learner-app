@@ -24,7 +24,7 @@ final class Settings {
 
     // MARK: Appearance
     var textScale: Double { didSet { save(textScale, "textScale") } }
-    /// The theme chosen. Drawn only while it's free or you're a supporter (`AppTheme.shown`).
+    /// The theme chosen.
     var theme: AppTheme { didSet { save(theme.rawValue, "theme") } }
 
     // MARK: First launch

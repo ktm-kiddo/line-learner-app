@@ -7,7 +7,6 @@ final class ThemeTests: XCTestCase {
     @MainActor func testPickerChangesWhileOpen() throws {
         let app = XCUIApplication()
         app.launchEnvironment["LL_SKIP_WELCOME"] = "1"
-        app.launchEnvironment["LL_SUPPORTER"] = "1"
         app.launch()
 
         // Settings is in the library, without opening a script.
@@ -24,28 +23,6 @@ final class ThemeTests: XCTestCase {
             save(shot, "picker-\(name)")
             XCTAssertEqual(isDark(shot), dark, "The picker isn't drawn in \(name)'s appearance while open")
         }
-    }
-
-    /// Before buying, Settings says what Greenroom Supporter unlocks (the watch app first, on an
-    /// iPhone) and that it's a one-time purchase.
-    @MainActor func testSupporterPageListsTheUnlocks() throws {
-        let app = XCUIApplication()
-        app.launchEnvironment["LL_SKIP_WELCOME"] = "1"
-        app.launchEnvironment["LL_SUPPORTER"] = "0"
-        app.launch()
-
-        app.buttons["Settings"].firstMatch.tap()
-        let supporter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Support Greenroom'")).firstMatch
-        for _ in 0..<5 where !supporter.isHittable { app.swipeUp() }
-        supporter.tap()
-        XCTAssertTrue(app.staticTexts["Ghost Light theme"].waitForExistence(timeout: 5))
-        let watchApp = app.staticTexts["The Apple Watch app"].exists
-        XCTAssertEqual(watchApp, UIDevice.current.userInterfaceIdiom == .phone, "The watch app is offered only on an iPhone")
-        for unlock in ["Prompt Book theme", "Curtain Up theme"] {
-            XCTAssertTrue(app.staticTexts[unlock].exists, "\(unlock) isn't listed")
-        }
-        XCTAssertTrue(app.staticTexts["One-time purchase"].exists)
-        save(XCUIScreen.main.screenshot(), "supporter")
     }
 
     /// The picker's background, at the left edge halfway down, where only the page shows.

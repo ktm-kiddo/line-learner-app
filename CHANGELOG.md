@@ -12,6 +12,13 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ## [Unreleased]
 
+### Removed
+
+- **All payments.** Greenroom Supporter, the one-time in-app purchase, is gone, and everything
+  it unlocked is free: the Apple Watch app and the Ghost Light, Prompt Book and Curtain Up
+  themes. No purchase screens, App Store checks or StoreKit remain in the Mac, iPhone or Watch
+  apps.
+
 ### Added
 
 - **Page markers.** Scripts remember where the original's pages began, shown as a faint rule

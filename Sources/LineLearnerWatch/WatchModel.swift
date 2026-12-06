@@ -47,15 +47,6 @@ final class WatchModel {
     /// When each script's audio was last asked for, so the phone isn't asked while it's at it.
     @ObservationIgnored private var askedForAudio: [UUID: Date] = [:]
 
-    /// Greenroom Supporter, which unlocks this app, as this watch's App Store sees it.
-    let supporter: Supporter
-    /// Whether the phone last said it's been bought. Kept, so the app opens unlocked away from the phone.
-    var phoneSaysSupporter: Bool {
-        didSet { defaults.set(phoneSaysSupporter, forKey: "phoneSaysSupporter") }
-    }
-    /// Either is enough: the phone may have heard first, or be out of reach.
-    var isUnlocked: Bool { supporter.isSupporter || phoneSaysSupporter }
-
     /// Sends a command to the phone. Set by `PhoneLink`; nil in tests and previews.
     @ObservationIgnored var transmit: ((RemoteCommand) -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
@@ -64,20 +55,17 @@ final class WatchModel {
     /// The app's one model, connected to the iPhone. Made at launch, so scripts the phone sent
     /// while the app was closed are taken in even if it's woken in the background.
     static let shared: WatchModel = {
-        let model = WatchModel(connectsToStore: true)
+        let model = WatchModel()
         #if os(watchOS)
         model.link = PhoneLink(model: model)
         #endif
         return model
     }()
 
-    /// `connectsToStore`: only the app's own model asks the App Store; tests don't.
-    init(root: URL? = nil, defaults: UserDefaults = .standard, connectsToStore: Bool = false) {
+    init(root: URL? = nil, defaults: UserDefaults = .standard) {
         store = WatchStore(root: root)
         local = LocalRehearsal(root: root, defaults: defaults, cacheDirectory: root?.appendingPathComponent("Caches"))
         self.defaults = defaults
-        supporter = Supporter(defaults: defaults, connectsToStore: connectsToStore)
-        phoneSaysSupporter = defaults.bool(forKey: "phoneSaysSupporter")
         memoryLevel = local.memoryLevel
         followStore()
     }

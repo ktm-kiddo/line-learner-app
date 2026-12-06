@@ -6,7 +6,6 @@ import XCTest
 final class TourTests: XCTestCase {
     @MainActor func testFirstLaunchAndAddingAScript() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["LL_SUPPORTER"] = "0"
         app.launch()
 
         // First launch: the tutorial, over the sample scene.
@@ -46,7 +45,7 @@ final class TourTests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         shot("7-settings-bottom")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Support Greenroom'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch.exists)
 
         // A script from a text file: laid out, added, and asking who you play.
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("Hamlet Act 3.txt")

@@ -265,7 +265,7 @@ struct SettingsSheet: View {
                         }
                     }
                 }
-                // Looks and supporting the app: apart from how rehearsals run, so last.
+                // Looks: apart from how rehearsals run, so last.
                 Section {
                     NavigationLink { ThemesView() } label: {
                         Label {
@@ -273,20 +273,6 @@ struct SettingsSheet: View {
                         } icon: {
                             Image(systemName: "paintpalette").foregroundStyle(.tint)
                         }
-                    }
-                }
-                Section {
-                    NavigationLink { SupporterView() } label: {
-                        Label {
-                            Text(model.supporter.isSupporter ? "Thank You for Your Support" : "Support Greenroom")
-                                .fontWeight(.semibold)
-                        } icon: {
-                            Image(systemName: "heart.fill").foregroundStyle(.tint)
-                        }
-                    }
-                } footer: {
-                    if !model.supporter.isSupporter {
-                        Text("Unlocks \(Screen.hasAppleWatch ? "the Apple Watch app and " : "")three themes. \(Supporter.oneTime)")
                     }
                 }
             }

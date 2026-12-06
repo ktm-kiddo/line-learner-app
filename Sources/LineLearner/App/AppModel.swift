@@ -15,11 +15,8 @@ final class AppModel {
     let previewPlayer = ClipPlayer()
     let localModels = LocalModels()
     let openRouter = OpenRouterAccount()
-    /// Greenroom Supporter, the one-time purchase that unlocks the themes (and the Apple Watch app).
-    let supporter = Supporter(connectsToStore: true)
-    /// The theme on screen: the one chosen, unless it's a supporter's theme and the purchase isn't
-    /// (or is no longer) owned.
-    var theme: AppTheme { AppTheme.shown(settings.theme, isSupporter: supporter.isSupporter) }
+    /// The theme on screen.
+    var theme: AppTheme { settings.theme }
     @ObservationIgnored private var mediaKeys: MediaKeys?
 
     var selectedScriptID: UUID? {

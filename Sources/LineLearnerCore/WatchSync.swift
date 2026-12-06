@@ -44,12 +44,6 @@ public enum WatchSync {
         public static let version = "version"
         public static let bundle = "bundle"
         public static let bundles = "bundles"
-        /// Phone → watch application context and live state: whether Greenroom Supporter, which
-        /// unlocks the watch app, has been bought (a Bool). Until it has, the phone sends no scripts.
-        /// Also watch → phone application context (with `have`): whether the watch's own App Store
-        /// says it's been bought, so a purchase made on the watch unlocks it straight away, before
-        /// the phone's App Store has heard.
-        public static let supporter = "supporter"
     }
 
     public struct Manifest: Codable, Hashable, Sendable {
