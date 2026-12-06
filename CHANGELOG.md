@@ -1,0 +1,74 @@
+# Changelog
+
+All notable changes to Greenroom are recorded here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), so each entry below
+can be traced to the commits that made it.
+
+Nothing has been released yet: every app is at version 0.1.0 (the build number is the commit
+count). Changes collect under **Unreleased** until the first release is tagged `v0.1.0`.
+
+## [Unreleased]
+
+### Added
+
+- **Page markers.** Scripts remember where the original's pages began, shown as a faint rule
+  with "p. 12" above each page's first line (Mac and iPhone). PDFs and photos are marked on
+  import, using the page numbers printed on them; the AI formatting prompt and Fountain export
+  keep them as `=== Page 12 ===` lines.
+- **Vocal sounds in Perform mode.** Sounds recognisers don't write down ("Mmh?", "Hm",
+  "Uh-huh", "Shh", "Tsk") count as said beside the words around them, and a line of nothing but
+  sounds is done once your voice is heard.
+- **Line editor with the speaker in it** (Mac). Pick who says a line from the cast, right in the
+  editor, or make it a stage direction or a new character. A new line starts with nobody, and
+  the editor asks. Done and Cancel buttons, and Copy Text in each line's menu.
+- **Siri's expressive voices** (macOS 27, M3 or later with 12 GB) are labelled "Expressive",
+  cast first, and become the default for new scripts the first time they're found.
+- **Hold ◀◀ / ▶▶** on iPhone to step quickly through lines.
+- **iPhone: prepare a whole script ahead.** Every line is made and kept, so rehearsals play
+  offline and never wait. The lock screen shows who's speaking, in their colour.
+- **AirPods control** (Mac): pressing the AirPods' stem pauses and resumes the rehearsal even
+  while the microphone is listening for your line.
+
+### Changed
+
+- **Smoother scrolling** through long scripts (Mac), and the page no longer jumps back to the
+  current line while you scroll, or for 5 seconds after (Mac and iPhone).
+- **Hidden** memory mode shows every hidden word at the same size, so word lengths give nothing
+  away.
+- **Narrow windows** (Mac): the page needs much less width, and the Cast panel floats over it
+  rather than pushing the window wider.
+- **Breeze clips are stored compressed**, like every other voice's; older clips are compressed
+  in the background as they're used.
+- Clicking a line's words acts on the line (go there; double-click to edit) instead of
+  selecting a word.
+
+### Fixed
+
+- The script window no longer crops its contents on both sides when it's narrower than its
+  content.
+- Going back to a line you've already said in Perform mode hides it again, instead of showing
+  it in full.
+- Clicks between lines, or while the microphone is listening, now reach the line.
+- The line editor no longer closes on its own when it loses focus (another window, or a
+  dictation app such as Speechify or VoiceInk pasting in), keeps the cursor when it's clicked,
+  and never throws away words typed into a new line.
+- Clicks, crunches and stray breaths some voices (Breeze above all) leave after a line's last
+  word are no longer played, including in clips made before this fix.
+- The source files the earlier commits left out are in the repository, so it builds from a
+  fresh clone again.
+
+## Before this changelog
+
+Development up to 11 November 2026, summarised from the commit history:
+
+- Greenroom for Mac and iPhone: import a script (PDF, scans, Word, Final Draft, Fountain,
+  text, photos), Listen and Perform modes, voices from Apple, Siri, Kokoro, Breeze and the cloud,
+  audio export and shared script packages.
+- Perform mode rebuilt around two on-device recognisers, sound-alike word matching, and
+  thinking time before a prompt.
+- Themes, the iPhone's own script import, a tutorial and the sample scene, the Apple Watch app,
+  privacy manifests and an in-app privacy policy, and test suites for the shared code and the
+  iPhone app.
