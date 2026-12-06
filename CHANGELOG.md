@@ -35,6 +35,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 - Two themes: **Typewriter** (onion-skin paper, ribbon-blue ink, typewriter type) and
   **Playbill** (warm paper, coral, rounded type), each in light and dark.
+- A live preview at the top of the Theme settings (Mac and iPhone): a scrap of script drawn
+  with the app's own rows in the chosen theme and appearance. Settings covers the script, so
+  before this a change couldn't be seen until Settings was closed.
 - **Light and dark for every theme**, with an **Appearance** choice (System, Light or Dark) at
   the top of the theme settings on Mac and iPhone. Ghost Light gains a bright stage, Prompt
   Book a dark page and Curtain Up a lit house; each theme keeps the look it had until you

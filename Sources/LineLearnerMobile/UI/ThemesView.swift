@@ -25,6 +25,14 @@ struct ThemesView: View {
                 Text("Themes change the colours and type, nothing else.")
             }
         }
+        // Above the list, so a change shows straight away: the page itself is under this sheet.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ThemePreview(theme: model.theme)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.primary.opacity(0.1)))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
         .navigationTitle("Theme")
         .inlineTitle()
     }
@@ -50,6 +58,56 @@ struct ThemesView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(theme.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The theme as it'll look, drawn with the script's own rows: a scrap of the sample scene on the
+/// theme's page, in its type, with its accent, in the appearance showing (the one chosen).
+private struct ThemePreview: View {
+    let theme: AppTheme
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let kid = Role(name: "KID", colorIndex: 1)
+    private static let parent = Role(name: "PARENT", colorIndex: 0)
+    private static let blocks: [(Block, Role?, BlockContext)] = [
+        (Block(kind: .direction, text: "KID stands a few feet away, holding a lopsided cardboard box."), nil, BlockContext(scale: 0.8)),
+        (Block(kind: .dialogue, text: "Mom?", characterID: kid.id), kid, BlockContext(isMine: true, scale: 0.8)),
+        (Block(kind: .dialogue, text: "(without looking up) Just a second, sweetie.", characterID: parent.id), parent,
+         BlockContext(isCurrent: true, scale: 0.8)),
+    ]
+
+    var body: some View {
+        let palette = theme.palette(dark: colorScheme == .dark)
+        VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Self.blocks, id: \.0.id) { block, role, context in
+                    BlockView(block: block, role: role, context: context)
+                }
+            }
+            .padding(.vertical, 6)
+            .background(palette.card.map { AnyShapeStyle(Color($0)) } ?? AnyShapeStyle(.background),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            HStack(spacing: 10) {
+                Label("Listen", systemImage: "headphones")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.tint, in: Capsule())
+                Text("Line 4 of 29").font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Toggle("Narrator", isOn: .constant(true)).labelsHidden()
+            }
+        }
+        .padding(12)
+        .background(palette.page.map { AnyShapeStyle(Color($0)) } ?? AnyShapeStyle(.background.secondary))
+        .tint(palette.tint.map(Color.init))
+        .fontDesign(theme.fontDesign)
+        .allowsHitTesting(false)
+        .animation(.smooth(duration: 0.25), value: theme)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview of \(theme.title)")
     }
 }
 
