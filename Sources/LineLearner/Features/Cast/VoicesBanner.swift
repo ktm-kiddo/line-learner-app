@@ -3,9 +3,11 @@ import LineLearnerCore
 
 /// At the top of the Cast panel while a script is read by Apple's voices: Kokoro's natural
 /// voices, one click away. Downloads them right here, then recasts the script with them.
-/// Its close button hides it everywhere; Settings → Voices brings it back.
+/// Suggested once: closing it, using it, or moving on from it (to another script, or closing the
+/// Cast panel) hides it for good. Settings → Voices has Natural Voices for anyone who wants them later.
+/// A download started from it keeps the banner up until it's done.
 struct VoicesBanner: View {
-    /// Whether the banner is offered at all (see `NaturalVoicesBannerToggle`).
+    /// Whether the suggestion is still to be made (same key as when Settings had a switch for it).
     static let shownKey = "showNaturalVoicesBanner"
     @AppStorage(VoicesBanner.shownKey) private var shown = true
     @Environment(AppModel.self) private var model
@@ -27,14 +29,17 @@ struct VoicesBanner: View {
                             .frame(width: 18, height: 18).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Hide. Settings → Voices can bring it back. A download in progress carries on.")
+                    .help("Hide. Natural Voices stay in Settings → Voices. A download in progress carries on.")
                     .accessibilityLabel("Hide Natural Voices")
                 }
                 switch state {
                 case .installed:
                     Text("Kokoro's voices are on this Mac. Give this script's characters one each.")
                         .font(.callout).foregroundStyle(.secondary)
-                    Button("Use Natural Voices") { Task { await model.recast(script.id, providerID: KokoroProvider.providerID) } }
+                    Button("Use Natural Voices") {
+                        shown = false
+                        Task { await model.recast(script.id, providerID: KokoroProvider.providerID) }
+                    }
                         .buttonStyle(.borderedProminent)
                 case let .downloading(_, done, total, _):
                     ProgressView(value: Double(done), total: Double(max(total, 1)))
@@ -66,21 +71,14 @@ struct VoicesBanner: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.1)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.accentColor.opacity(0.25)))
+            .onDisappear {
+                // Seen once is enough, unless the voices it started downloading are still coming.
+                switch model.localModels.state(kokoro) {
+                case .downloading, .installing: break
+                default: shown = false
+                }
+            }
         }
-    }
-}
-
-/// Settings → Voices: brings back the Cast panel's Natural Voices banner after it was closed.
-struct NaturalVoicesBannerToggle: View {
-    @AppStorage(VoicesBanner.shownKey) private var shown = true
-
-    var body: some View {
-        Toggle(isOn: $shown) {
-            Text("Suggest Natural Voices in the Cast panel").font(.headline)
-            Text("While a script is still read by Apple's built-in voices, the Cast panel offers to download Natural Voices or switch it to them.")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-        .toggleStyle(.switch)
     }
 }
 

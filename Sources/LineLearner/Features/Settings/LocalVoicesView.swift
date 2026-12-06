@@ -17,7 +17,6 @@ struct VoiceSettings: View {
                         .foregroundStyle(.secondary)
                 }
                 LocalModelCard(local: LocalModelCatalog.kokoro)
-                NaturalVoicesBannerToggle().padding(.top, 4)
                 #if !APP_STORE
                 Toggle(isOn: $s.advancedVoices) {
                     Text("Offer other kinds of voices").font(.headline)

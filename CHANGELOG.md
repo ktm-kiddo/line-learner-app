@@ -46,6 +46,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- The **Natural Voices** suggestion in the Cast panel (Mac) is made once. Closing it, using it
+  or moving on from it hides it for good, and its switch in Settings → Voices is gone: Natural
+  Voices themselves are still there to download.
 - **Smoother scrolling** through long scripts (Mac), and the page no longer jumps back to the
   current line while you scroll, or for 5 seconds after (Mac and iPhone).
 - **Hidden** memory mode shows every hidden word at the same size, so word lengths give nothing
