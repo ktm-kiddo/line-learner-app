@@ -304,13 +304,6 @@ struct RehearsalOptionsView: View {
                     Text("In Listen, your lines are silent so you can say them along.")
                 }
             }
-            Section {
-                Toggle("Read stage directions", isOn: $settings.readStageDirections)
-                    .onChange(of: settings.readStageDirections) { model.engine.replan() }
-                Picker("When I get a line wrong", selection: $settings.mistakeHelp) {
-                    ForEach(MistakeHelp.allCases) { Text($0.label).tag($0) }
-                }
-            }
             SettingsLink { Text("All Settings…") }
         }
         .formStyle(.grouped)

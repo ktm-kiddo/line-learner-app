@@ -298,8 +298,6 @@ private struct NarratorRow: View {
                     Text("Reads stage directions").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle("", isOn: Binding(get: { model.settings.readStageDirections }, set: { model.settings.readStageDirections = $0; model.engine.replan() }))
-                    .toggleStyle(.switch).labelsHidden().controlSize(.small)
             }
             VoicePicker(selection: script.narrator, role: nil) { voice in model.update { $0.narrator = voice } }
             // Only for voices designed from a description (Breeze, or instruction-following cloud

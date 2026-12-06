@@ -29,21 +29,14 @@ struct SettingsView: View {
 
 // MARK: - Rehearsal
 
-/// The few choices about how a rehearsal runs. Speed, and how much of your line shows, are on
-/// the rehearsal bar, where you change them as you go.
+/// The few choices about how a rehearsal runs, set once. Each lives in one place only: speed,
+/// pacing and how much of your line shows are on the rehearsal bar, where you change them as you
+/// go, and text size is View → Bigger/Smaller Text (⌘= / ⌘-).
 private struct RehearsalSettings: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var s = model.settings
         Form {
-            Section {
-                Picker("Pacing", selection: $s.pacing) {
-                    ForEach(Pacing.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } footer: {
-                Text(s.pacing.summary)
-            }
             Section("Read aloud") {
                 Toggle("Stage directions", isOn: $s.readStageDirections)
                     .onChange(of: s.readStageDirections) { model.engine.replan() }
@@ -69,15 +62,6 @@ private struct RehearsalSettings: View {
                 }
             } header: {
                 Text("Perform mode")
-            }
-            Section {
-                LabeledContent("Script text size") {
-                    HStack(spacing: 8) {
-                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
-                        Slider(value: $s.textScale, in: 0.75...1.5, step: 0.05)
-                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
-                    }
-                }
             }
         }
         .formStyle(.grouped)

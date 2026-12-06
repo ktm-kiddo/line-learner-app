@@ -53,6 +53,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- Each rehearsal setting lives in one place (Mac). **Read stage directions** and **When I get
+  a line wrong** are only in Settings → Rehearsal (no longer also in the rehearsal options and the
+  Cast panel's narrator row); **Pacing** only in the speed menu; **text size** only in View →
+  Bigger/Smaller Text (⌘= / ⌘-).
 - Settings (Mac): **Storage** comes after **Theme**.
 - Voice kinds are named **Apple Voices, Breeze TTS 2, Kokoro** and **OpenRouter (online)**:
   only the one that needs the internet is marked, instead of “(on this Mac)” on two of the three
