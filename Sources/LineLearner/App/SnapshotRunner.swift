@@ -655,13 +655,6 @@ enum SnapshotRunner {
         for tab in SettingsView.allTabs {
             await snap(SettingsView(tab: tab), model: model, size: CGSize(width: 600, height: 560), name: tab == 0 ? "settings" : "settings-\(tab)", in: dir)
         }
-        var packing = AppModel.PackageExport(title: "The Box", destination: URL(fileURLWithPath: "/tmp/The Box.linelearnerpack"))
-        (packing.stage, packing.done, packing.total, packing.files) = (.compressing, 610_000_000, 1_420_000_000, 212)
-        await snap(PackageExportView(export: packing), model: model, size: CGSize(width: 440, height: 340), name: "share-compressing", in: dir)
-        packing.stage = .done(lines: 212, of: 220, size: 1_390_000_000)
-        await snap(PackageExportView(export: packing), model: model, size: CGSize(width: 440, height: 340), name: "share-done", in: dir)
-        packing.stage = .failed("Couldn't create the package: No space left on device.")
-        await snap(PackageExportView(export: packing), model: model, size: CGSize(width: 440, height: 300), name: "share-failed", in: dir)
         let kokoro = LocalModelCatalog.kokoro, breeze = LocalModelCatalog.breeze
         let before = (model.localModels.state(kokoro), model.localModels.state(breeze))
         for (name, k, b) in [("not-installed", LocalModels.State.notInstalled, LocalModels.State.notInstalled),

@@ -274,59 +274,6 @@ final class AppModel {
                            cueWords: RehearsalDefaults.cueWords)
     }
 
-    /// A "Share Script with Audio" in progress (or just finished), shown on the progress screen.
-    struct PackageExport: Identifiable {
-        enum Stage { case gathering, compressing, done(lines: Int, of: Int, size: Int64), failed(String) }
-        let id = UUID()
-        var title: String
-        var destination: URL
-        var stage: Stage = .gathering
-        var done: Int64 = 0
-        var total: Int64 = 0
-        var files = 0
-        var isWorking: Bool {
-            switch stage { case .gathering, .compressing: true; default: false }
-        }
-    }
-    var packageExport: PackageExport? {
-        didSet { if (oldValue == nil) != (packageExport == nil) { showPackageExport = packageExport != nil } }
-    }
-    /// Shows the progress sheet. Separate from `packageExport`, which changes with every progress step.
-    var showPackageExport = false
-    @ObservationIgnored private var packageTask: Task<Void, Never>?
-
-    func exportPackage() {
-        guard let script = selectedScript, packageTask == nil else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = script.title + "." + ScriptPackage.fileExtension
-        panel.allowedContentTypes = [UTType(filenameExtension: ScriptPackage.fileExtension) ?? .zip]
-        panel.message = "Includes the script and all its rendered audio, so nothing needs re-rendering on the other Mac."
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        packageExport = PackageExport(title: script.title, destination: url)
-        packageTask = Task {
-            defer { packageTask = nil }
-            do {
-                let requests = audioRequests(for: script)
-                let count = try await ScriptPackage.export(script, requests: requests, voices: voices, cueWords: RehearsalDefaults.cueWords, to: url) { p in
-                    guard var export = self.packageExport, export.isWorking else { return }
-                    export.stage = p.stage == .gathering ? .gathering : .compressing
-                    (export.done, export.total, export.files) = (p.done, p.total, p.files)
-                    self.packageExport = export
-                }
-                let size = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                packageExport?.stage = .done(lines: count, of: requests.count, size: size)
-            } catch is CancellationError {
-                packageExport = nil
-            } catch {
-                packageExport?.stage = Task.isCancelled ? .failed("Cancelled.") : .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    func cancelPackageExport() {
-        packageTask?.cancel()
-    }
-
     /// Opens a `.linelearnerpack`: the audio goes into this Mac's cache, the script into the library.
     /// Throws, so the caller shows the error where the user is looking (e.g. inside the import sheet).
     @discardableResult
@@ -448,40 +395,5 @@ final class AppModel {
         panel.allowsMultipleSelection = false
         panel.message = "Choose a script — PDF, Word, Final Draft, Fountain, text, or a photo of a page."
         return panel.runModal() == .OK ? panel.url : nil
-    }
-
-    func exportScriptFile(format: ScriptFileFormat) {
-        guard let script = selectedScript else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = script.title + "." + format.fileExtension
-        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            switch format {
-            case .lineLearner: try store.export(script.id, to: url)
-            case .fountain: try FountainWriter.write(script).write(to: url, atomically: true, encoding: .utf8)
-            case .sides: try FountainWriter.sides(script, for: script.myCharacterIDs).write(to: url, atomically: true, encoding: .utf8)
-            }
-        } catch {
-            alert = error.localizedDescription
-        }
-    }
-}
-
-enum ScriptFileFormat: CaseIterable {
-    case lineLearner, fountain, sides
-    var fileExtension: String {
-        switch self {
-        case .lineLearner: ScriptStore.fileExtension
-        case .fountain: "fountain"
-        case .sides: "txt"
-        }
-    }
-    var title: String {
-        switch self {
-        case .lineLearner: "Greenroom File (share with your cast)…"
-        case .fountain: "Fountain Screenplay…"
-        case .sides: "Sides with My Lines Marked…"
-        }
     }
 }

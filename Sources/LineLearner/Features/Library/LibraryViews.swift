@@ -34,11 +34,6 @@ struct RootView: View {
         .sheet(isPresented: $model.showExport) {
             if let script = model.selectedScript { ExportView(script: script) }
         }
-        // Presented by a flag, with the progress read inside the sheet: progress changes then
-        // redraw only the sheet, not this whole window (and a long script) many times a second.
-        .sheet(isPresented: $model.showPackageExport, onDismiss: { model.packageExport = nil }) {
-            PackageExportSheet()
-        }
         .sheet(isPresented: $model.showPrepareAudio) {
             if let script = model.selectedScript { PrepareAudioView(script: script) }
         }
@@ -81,7 +76,6 @@ private struct Sidebar: View {
                             Button("Duplicate") { model.store.duplicate(script.id) }
                             Button("Prepare All Audio…") { model.selectedScriptID = script.id; model.showPrepareAudio = true }
                             SendScriptLink(script: script)
-                            Button("Share with Audio…") { model.selectedScriptID = script.id; model.exportPackage() }
                             Divider()
                             Button("Delete…", role: .destructive) { deleting = script }
                         }
@@ -398,15 +392,13 @@ struct ScriptWorkspace: View {
                 AudioReadinessButton(script: script)
                 Menu {
                     SendScriptLink(script: script)
-                    Button("Audio…", systemImage: "waveform") { model.showExport = true }
-                    Button("Share Script with Audio…", systemImage: "shippingbox") { model.exportPackage() }
-                    Divider()
-                    ForEach(ScriptFileFormat.allCases, id: \.self) { format in
-                        Button(format.title) { model.exportScriptFile(format: format) }
-                    }
+                    Button("Export Audio…", systemImage: "waveform") { model.showExport = true }
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
+                // Without the ▾ beside it the icon sits centred in its button, like Find and Cast.
+                .menuIndicator(.hidden)
+                .help("Send, share or export this script")
                 Button { model.showInspector.toggle() } label: {
                     Label("Cast", systemImage: "person.2")
                 }
@@ -493,12 +485,5 @@ struct WindowReader: NSViewRepresentable {
         init(reference: WindowReference) { self.reference = reference; super.init(frame: .zero) }
         required init?(coder: NSCoder) { fatalError() }
         override func viewDidMoveToWindow() { reference.window = window }
-    }
-}
-
-private struct PackageExportSheet: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        if let export = model.packageExport { PackageExportView(export: export) }
     }
 }
