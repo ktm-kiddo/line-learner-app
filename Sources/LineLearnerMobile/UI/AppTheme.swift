@@ -89,7 +89,8 @@ extension AppTheme.Appearance {
 extension AppTheme {
     /// The phone's own light or dark, whatever the theme has set on the windows.
     @MainActor static var phoneColorScheme: ColorScheme {
-        UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.screen
+        return screen?.traitCollection.userInterfaceStyle == .dark ? .dark : .light
     }
 }
 #endif

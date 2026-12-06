@@ -271,7 +271,7 @@ final class Library {
             }
             #if canImport(KokoroVoice)
             // From a Mac that sends clips uncompressed: kept compressed here (see `ClipEncoding`).
-            try? ClipEncoding.compress(file)
+            _ = try? ClipEncoding.compress(file)
             #endif
         }
         progress?(1)

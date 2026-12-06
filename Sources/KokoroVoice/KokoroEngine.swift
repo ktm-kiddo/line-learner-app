@@ -39,7 +39,8 @@ public final class KokoroEngine: @unchecked Sendable {
         // Short of memory: give the model's back now (it loads again in about a second).
         memoryWarnings = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
                                                                 object: nil, queue: nil) { [weak self] _ in
-            self?.queue.async { self?.destroy() }
+            guard let self else { return }
+            self.queue.async { self.destroy() }
         }
         #endif
     }

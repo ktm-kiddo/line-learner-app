@@ -161,7 +161,7 @@ final class Voices {
                 do {
                     try await DeviceVoice.render(text, voiceID: voiceID, to: temp)
                     #if canImport(KokoroVoice)
-                    try await Task.detached(priority: .userInitiated) { try ClipEncoding.compress(temp) }.value
+                    _ = try await Task.detached(priority: .userInitiated) { try ClipEncoding.compress(temp) }.value
                     #endif
                 } catch {
                     try? FileManager.default.removeItem(at: temp)

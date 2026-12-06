@@ -101,7 +101,7 @@ final class PhoneModel {
         guard !defaults.bool(forKey: done) else { return }
         let directories = [library.audioDirectory, voices.spokenDirectory, voices.speedDirectory]
         Task {
-            await Task.detached(priority: .utility) { ClipEncoding.compressAll(in: directories) }.value
+            _ = await Task.detached(priority: .utility) { ClipEncoding.compressAll(in: directories) }.value
             defaults.set(true, forKey: done)
         }
         #endif

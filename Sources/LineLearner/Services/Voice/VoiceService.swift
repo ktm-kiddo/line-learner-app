@@ -206,7 +206,7 @@ final class VoiceService {
             do {
                 try await provider.synthesize(request, to: temp)
                 // Kept compressed (Kokoro's already are; Apple's voices and pitch shifts aren't).
-                try await Task.detached(priority: .userInitiated) { try ClipEncoding.compress(temp) }.value
+                _ = try await Task.detached(priority: .userInitiated) { try ClipEncoding.compress(temp) }.value
             } catch {
                 try? FileManager.default.removeItem(at: temp) // never leave a half-written clip behind
                 throw error

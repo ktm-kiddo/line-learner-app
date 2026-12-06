@@ -116,9 +116,9 @@ public final class KokoroInstaller {
                     throw Problem("Not enough free space: about \(ByteCountFormatter.string(fromByteCount: model.bytes * 2 + 200_000_000, countStyle: .file)) is needed.")
                 }
                 let archive = work.appendingPathComponent("archive.tar.bz2")
-                try await Download().run(model.archive, to: archive) { [weak self] done, total in
+                try await Download().run(model.archive, to: archive) { done, total in
                     Task { @MainActor in
-                        guard let self, case .downloading = self.state else { return }
+                        guard case .downloading = self.state else { return }
                         self.state = .downloading(done: done, total: total > 0 ? total : model.bytes)
                     }
                 }
