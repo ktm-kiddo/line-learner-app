@@ -616,10 +616,13 @@ enum SnapshotRunner {
         // LL_SNAPSHOT_THEMES=1: the window and the Theme settings in each theme, and the tutorial.
         if ProcessInfo.processInfo.environment["LL_SNAPSHOT_THEMES"] != nil {
             for theme in AppTheme.allCases {
-                theme.apply()
-                await snap(RootView(), model: model, size: CGSize(width: 1200, height: 760), name: "theme-\(theme.rawValue)", in: dir, theme: theme)
-                await snap(SettingsView(tab: SettingsView.themeTab), model: model, size: CGSize(width: 600, height: 560),
-                           name: "theme-\(theme.rawValue)-settings", in: dir, theme: theme)
+                for appearance in [AppTheme.Appearance.light, .dark] {
+                    appearance.apply()
+                    let name = "theme-\(theme.rawValue)-\(appearance.rawValue)"
+                    await snap(RootView(), model: model, size: CGSize(width: 1200, height: 760), name: name, in: dir, theme: theme)
+                    await snap(SettingsView(tab: SettingsView.themeTab), model: model, size: CGSize(width: 600, height: 560),
+                               name: name + "-settings", in: dir, theme: theme)
+                }
             }
             NSApp.appearance = nil
             await snap(TutorialView(), model: model, size: CGSize(width: 560, height: 440), name: "tutorial", in: dir)

@@ -52,7 +52,7 @@ struct LineLearnerApp: App {
                 // narrower than its content, which SwiftUI then clips on both sides.
                 .frame(minHeight: 620)
                 .onAppear { appDelegate.model = model }
-                .onChange(of: model.theme, initial: true) { _, theme in theme.apply() }
+                .onChange(of: model.settings.appearance, initial: true) { _, appearance in appearance.apply() }
                 // The first launch comes with a scene to try, and the tutorial.
                 .task {
                     guard AutoTest.scenario == nil else { return }

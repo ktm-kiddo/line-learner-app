@@ -2,34 +2,50 @@ import AppKit
 import SwiftUI
 import LineLearnerCore
 
-/// The shared themes (`AppTheme`, in LineLearnerCore) as the Mac draws them: the theme's page
-/// colour is the canvas, and its card colour the sheet of script that sits on it.
-extension AppTheme {
-    /// Light or dark for the whole app (every window, Settings too); nil follows the Mac.
+/// Light, dark or the Mac's own, for the whole app (every window, Settings too).
+extension AppTheme.Appearance {
+    /// Nil follows the Mac.
     var nsAppearance: NSAppearance? {
-        switch appearance {
+        switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
         case .dark: NSAppearance(named: .darkAqua)
         }
     }
 
-    /// Sets light or dark on the app, which every open window follows at once.
+    /// Sets it on the app, which every open window follows at once.
     @MainActor func apply() {
         NSApp.appearance = nsAppearance
     }
 
+    /// Whether it comes out dark on this Mac as it's set now.
+    var isDark: Bool { self == .dark || (self == .system && AppTheme.macIsDark) }
+}
+
+/// The shared themes (`AppTheme`, in LineLearnerCore) as the Mac draws them: the theme's page
+/// colour is the canvas, and its card colour the sheet of script that sits on it. Each colour
+/// follows light and dark by itself, so it's right in whichever appearance is showing.
+extension AppTheme {
     /// Behind the page; nil is the system's.
-    var canvas: Color? { pageRGB.map(Color.init) }
+    var canvas: Color? { color(\.page) }
     /// The sheet of script, and the cast panel; nil is the system's.
-    var paper: Color? { cardRGB.map(Color.init) }
+    var paper: Color? { color(\.card) }
     /// Buttons, switches and highlights; nil is the system accent colour.
-    var tint: Color? { tintRGB.map(Color.init) }
+    var tint: Color? { color(\.tint) }
     var fontDesign: Font.Design? { isSerif ? .serif : nil }
 
-    /// The Mac's own light or dark, whatever the theme has set on the app.
+    /// The Mac's own light or dark, whatever the app has been set to.
     static var macIsDark: Bool {
         UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+    }
+
+    /// One of the theme's colours, as a colour that resolves to its light or dark version.
+    private func color(_ part: KeyPath<Palette, RGB?>) -> Color? {
+        guard let light = palette(dark: false)[keyPath: part], let dark = palette(dark: true)[keyPath: part] else { return nil }
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
     }
 }
 

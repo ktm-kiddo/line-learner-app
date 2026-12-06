@@ -33,6 +33,8 @@ final class AppSettings {
     var textScale: Double { didSet { save(textScale, "textScale") } }
     /// The theme chosen.
     var theme: AppTheme { didSet { save(theme.rawValue, "theme") } }
+    /// Light, dark or the Mac's own, whatever the theme.
+    var appearance: AppTheme.Appearance { didSet { save(appearance.rawValue, "appearance") } }
 
     // MARK: First launch
     /// The sample scene and the tutorial have been offered.
@@ -83,7 +85,9 @@ final class AppSettings {
             : OpenRouterSpeechCatalog.current(savedTTS)
 
         textScale = value("textScale", 1.0)
-        theme = AppTheme(rawValue: value("theme", "")) ?? .standard
+        let theme = AppTheme(rawValue: value("theme", "")) ?? .standard
+        self.theme = theme
+        appearance = AppTheme.Appearance(rawValue: value("appearance", "")) ?? theme.formerAppearance
         hasWelcomed = value("hasWelcomed", false)
     }
 

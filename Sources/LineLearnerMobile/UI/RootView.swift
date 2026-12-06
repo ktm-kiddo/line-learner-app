@@ -25,7 +25,7 @@ public struct LineLearnerRootView: View {
         .environment(model)
         .themed(model.theme)
         #if os(iOS)
-        .onChange(of: model.theme, initial: true) { _, theme in theme.applyToWindows() }
+        .onChange(of: model.settings.appearance, initial: true) { _, appearance in appearance.applyToWindows() }
         #endif
         .onOpenURL { model.open($0) }
         .overlay {

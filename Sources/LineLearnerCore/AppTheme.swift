@@ -26,16 +26,31 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
 
     public var summary: String {
         switch self {
-        case .standard: "Light or dark, as your device is set."
-        case .ghostLight: "A dark stage and one warm bulb."
-        case .promptBook: "Cream paper and printed type."
-        case .curtainUp: "Dark velvet and brass."
+        case .standard: "The system's own colours."
+        case .ghostLight: "A bare stage and one warm bulb."
+        case .promptBook: "Paper and printed type."
+        case .curtainUp: "Velvet and brass."
         }
     }
 
-    public enum Appearance: Sendable { case system, light, dark }
+    /// Light, dark, or as the device is set: chosen apart from the theme, and every theme has both.
+    public enum Appearance: String, CaseIterable, Identifiable, Sendable {
+        case system, light, dark
 
-    public var appearance: Appearance {
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .system: "System"
+            case .light: "Light"
+            case .dark: "Dark"
+            }
+        }
+    }
+
+    /// How the theme looked before the appearance could be chosen, so it looks the same until
+    /// it's changed: the dark themes dark, the paper one light, the standard one as the device is.
+    public var formerAppearance: Appearance {
         switch self {
         case .standard: .system
         case .ghostLight, .curtainUp: .dark
@@ -49,33 +64,36 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         public init(_ red: Double, _ green: Double, _ blue: Double) { (self.red, self.green, self.blue) = (red, green, blue) }
     }
 
-    /// Behind everything; nil is the system's.
-    public var pageRGB: RGB? {
-        switch self {
-        case .standard: nil
-        case .ghostLight: RGB(0.078, 0.078, 0.078)
-        case .promptBook: RGB(0.945, 0.930, 0.900)
-        case .curtainUp: RGB(0.128, 0.082, 0.090)
-        }
+    /// A theme's colours in light or dark. Nil is the system's own.
+    public struct Palette: Hashable, Sendable {
+        /// Behind everything.
+        public var page: RGB?
+        /// Rows, and the Mac's sheet of script, a shade off the page.
+        public var card: RGB?
+        /// Buttons, switches and highlights.
+        public var tint: RGB?
     }
 
-    /// Rows, and the Mac's sheet of script, a shade off the page; nil is the system's.
-    public var cardRGB: RGB? {
-        switch self {
-        case .standard: nil
-        case .ghostLight: RGB(0.128, 0.127, 0.124)
-        case .promptBook: RGB(0.985, 0.978, 0.962)
-        case .curtainUp: RGB(0.180, 0.122, 0.132)
-        }
-    }
-
-    /// Buttons, switches and highlights; nil is the system's accent colour.
-    public var tintRGB: RGB? {
-        switch self {
-        case .standard: nil
-        case .ghostLight: RGB(0.96, 0.80, 0.54)
-        case .promptBook: RGB(0.47, 0.31, 0.22)
-        case .curtainUp: RGB(0.84, 0.69, 0.48)
+    /// The theme's colours in light (`dark == false`) or dark.
+    public func palette(dark: Bool) -> Palette {
+        switch (self, dark) {
+        case (.standard, _):
+            Palette()
+        // A bare stage lit by one warm bulb: dark, or bright with the bulb's amber.
+        case (.ghostLight, true):
+            Palette(page: RGB(0.078, 0.078, 0.078), card: RGB(0.128, 0.127, 0.124), tint: RGB(0.96, 0.80, 0.54))
+        case (.ghostLight, false):
+            Palette(page: RGB(0.952, 0.942, 0.922), card: RGB(0.992, 0.988, 0.978), tint: RGB(0.70, 0.48, 0.14))
+        // The stage manager's copy: cream paper, or the same type on dark, aged paper.
+        case (.promptBook, false):
+            Palette(page: RGB(0.945, 0.930, 0.900), card: RGB(0.985, 0.978, 0.962), tint: RGB(0.47, 0.31, 0.22))
+        case (.promptBook, true):
+            Palette(page: RGB(0.110, 0.098, 0.086), card: RGB(0.158, 0.142, 0.126), tint: RGB(0.82, 0.66, 0.50))
+        // The house curtain: dark velvet with brass, or a lit house with deep red velvet.
+        case (.curtainUp, true):
+            Palette(page: RGB(0.128, 0.082, 0.090), card: RGB(0.180, 0.122, 0.132), tint: RGB(0.84, 0.69, 0.48))
+        case (.curtainUp, false):
+            Palette(page: RGB(0.962, 0.936, 0.930), card: RGB(0.994, 0.982, 0.979), tint: RGB(0.60, 0.14, 0.19))
         }
     }
 

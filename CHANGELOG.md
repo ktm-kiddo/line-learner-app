@@ -21,6 +21,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Light and dark for every theme**, with an **Appearance** choice (System, Light or Dark) at
+  the top of the theme settings on Mac and iPhone. Ghost Light gains a bright stage, Prompt
+  Book a dark page and Curtain Up a lit house; each theme keeps the look it had until you
+  change it.
 - **Page markers.** Scripts remember where the original's pages began, shown as a faint rule
   with "p. 12" above each page's first line (Mac and iPhone). PDFs and photos are marked on
   import, using the page numbers printed on them; the AI formatting prompt and Fountain export

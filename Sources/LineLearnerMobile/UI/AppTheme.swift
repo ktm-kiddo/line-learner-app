@@ -1,27 +1,53 @@
 import SwiftUI
 import LineLearnerCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // Built for watchOS too, as the settings (which the watch shares) remember the choice.
 
-/// The shared themes (`AppTheme`, in LineLearnerCore) as the iPhone draws them.
-extension AppTheme {
+extension AppTheme.Appearance {
     /// Light or dark; nil follows the phone.
     var colorScheme: ColorScheme? {
-        switch appearance {
+        switch self {
         case .system: nil
         case .light: .light
         case .dark: .dark
         }
     }
+}
 
+/// The shared themes (`AppTheme`, in LineLearnerCore) as the iPhone draws them. Each colour
+/// follows light and dark by itself, so it's right in whichever appearance is showing.
+extension AppTheme {
     /// Behind the script and the library; nil is the system's.
-    var page: Color? { pageRGB.map(Color.init) }
+    var page: Color? { color(\.page) }
     /// Rows in the library, a shade off the page; nil is the system's.
-    var card: Color? { cardRGB.map(Color.init) }
+    var card: Color? { color(\.card) }
     /// Buttons, switches and the highlight on headings; nil is the system's blue.
-    var tint: Color? { tintRGB.map(Color.init) }
+    var tint: Color? { color(\.tint) }
     /// The script's type; nil is the system's.
     var fontDesign: Font.Design? { isSerif ? .serif : nil }
+
+    /// One of the theme's colours, resolving to its light or dark version. (The watch is always dark.)
+    private func color(_ part: KeyPath<Palette, RGB?>) -> Color? {
+        guard let light = palette(dark: false)[keyPath: part], let dark = palette(dark: true)[keyPath: part] else { return nil }
+        #if os(iOS)
+        return Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
+        #elseif os(macOS)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
+        #else
+        return Color(dark)
+        #endif
+    }
 }
 
 extension Color {
@@ -31,7 +57,7 @@ extension Color {
 #if os(iOS)
 import UIKit
 
-extension AppTheme {
+extension AppTheme.Appearance {
     /// Sets light or dark on the app's windows, and with them every sheet already open over the
     /// page. (SwiftUI's `preferredColorScheme` leaves an open sheet as it was, and doesn't always
     /// go back to following the phone.)
@@ -45,7 +71,9 @@ extension AppTheme {
             for window in scene.windows { window.overrideUserInterfaceStyle = style }
         }
     }
+}
 
+extension AppTheme {
     /// The phone's own light or dark, whatever the theme has set on the windows.
     @MainActor static var phoneColorScheme: ColorScheme {
         UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
