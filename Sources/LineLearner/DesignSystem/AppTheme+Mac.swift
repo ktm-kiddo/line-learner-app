@@ -42,10 +42,16 @@ extension AppTheme {
     /// One of the theme's colours, as a colour that resolves to its light or dark version.
     private func color(_ part: KeyPath<Palette, RGB?>) -> Color? {
         guard let light = palette(dark: false)[keyPath: part], let dark = palette(dark: true)[keyPath: part] else { return nil }
-        return Color(nsColor: NSColor(name: nil) { appearance in
+        return Color(nsColor: Self.dynamicColor(light: light, dark: dark))
+    }
+
+    /// Built outside the main actor: AppKit may resolve a colour on any thread, and a closure made
+    /// on the main actor traps when it's called elsewhere.
+    private nonisolated static func dynamicColor(light: RGB, dark: RGB) -> NSColor {
+        NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        })
+        }
     }
 }
 

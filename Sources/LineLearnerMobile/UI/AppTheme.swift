@@ -34,18 +34,24 @@ extension AppTheme {
     /// One of the theme's colours, resolving to its light or dark version. (The watch is always dark.)
     private func color(_ part: KeyPath<Palette, RGB?>) -> Color? {
         guard let light = palette(dark: false)[keyPath: part], let dark = palette(dark: true)[keyPath: part] else { return nil }
+        return Self.dynamicColor(light: light, dark: dark)
+    }
+
+    /// Built outside the main actor: the system may resolve a colour on any thread, and a closure
+    /// made on the main actor traps when it's called elsewhere.
+    private nonisolated static func dynamicColor(light: RGB, dark: RGB) -> Color {
         #if os(iOS)
-        return Color(uiColor: UIColor { traits in
+        Color(uiColor: UIColor { traits in
             let rgb = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #elseif os(macOS)
-        return Color(nsColor: NSColor(name: nil) { appearance in
+        Color(nsColor: NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         })
         #else
-        return Color(dark)
+        Color(red: dark.red, green: dark.green, blue: dark.blue)
         #endif
     }
 }

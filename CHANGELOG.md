@@ -58,6 +58,7 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- Pressing the AirPods' stem while the microphone was listening crashed the Mac app.
 - The script window no longer crops its contents on both sides when it's narrower than its
   content.
 - Going back to a line you've already said in Perform mode hides it again, instead of showing

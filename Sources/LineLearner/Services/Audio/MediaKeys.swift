@@ -50,12 +50,18 @@ final class MediaKeys {
     /// and never sends it as play/pause. Here it pauses (or plays) the rehearsal, as it would with
     /// any other app, and the microphone is left as it was.
     private func listenForHeadphoneMute() {
-        try? AVAudioApplication.shared.setInputMuteStateChangeHandler { [weak model] _ in
-            Task { @MainActor in
-                if let model, let id = model.selectedScriptID { model.engine.togglePlayPause(for: id) }
-                // Taken as play/pause, not a mute: the microphone stays live for the next line.
-                try? AVAudioApplication.shared.setInputMuted(false)
-            }
+        try? AVAudioApplication.shared.setInputMuteStateChangeHandler(Self.muteHandler { [weak model] in
+            if let model, let id = model.selectedScriptID { model.engine.togglePlayPause(for: id) }
+            // Taken as play/pause, not a mute: the microphone stays live for the next line.
+            try? AVAudioApplication.shared.setInputMuted(false)
+        })
+    }
+
+    /// Built outside the main actor, like `add`: the system calls it on its own audio queue, and a
+    /// closure made on the main actor traps there (it crashed the app on the first press).
+    private nonisolated static func muteHandler(_ action: @escaping @MainActor @Sendable () -> Void) -> @Sendable (Bool) -> Bool {
+        { _ in
+            Task { @MainActor in action() }
             return true
         }
     }
