@@ -13,7 +13,7 @@ struct ScriptReaderView: View {
         let engine = model.engine
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 4) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ScriptHeader(script: script)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 12)
@@ -272,6 +272,8 @@ struct BlockRow: View {
                 BlockView(block: block, role: script.character(block.characterID), context: context)
             }
         }
+            // The rows' spacing is inside them, so every point between two lines belongs to one.
+            .padding(.vertical, 2)
             .contentShape(Rectangle())
             .overlay(alignment: .topTrailing) {
                 if model.voices.hasRecording(forBlock: block) {
@@ -317,9 +319,16 @@ struct BlockRow: View {
                     model.editingBlockID = block.id
                     return
                 }
-                if isMine && engine.mode == .perform && model.settings.memoryLevel != .full && !engine.isListening {
-                    model.toggleRevealed(block.id) // peek at a hidden line
-                } else if !engine.isListening, engine.mode == .listen || !script.myCharacterIDs.isEmpty {
+                // With another line open for editing, a click elsewhere saves and closes it, and
+                // does nothing else (so finishing an edit never sends the rehearsal off somewhere).
+                if model.editingBlockID != nil {
+                    model.editingBlockID = nil
+                    return
+                }
+                if isCurrent && isMine && engine.mode == .perform && model.settings.memoryLevel != .full && !engine.isListening {
+                    model.toggleRevealed(block.id) // peek at the hidden line you're on
+                } else if engine.mode == .listen || !script.myCharacterIDs.isEmpty {
+                    // Any line, any time (even while listening for yours): the rehearsal goes there.
                     // (Perform with nobody chosen would only pop an error; the header asks who you're playing.)
                     engine.jump(to: block.id, in: script.id)
                 }
