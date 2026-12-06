@@ -42,14 +42,6 @@ struct RootView: View {
         .sheet(isPresented: $model.showPrepareAudio) {
             if let script = model.selectedScript { PrepareAudioView(script: script) }
         }
-        .confirmationDialog("Re-analyse this script?", isPresented: $model.reanalysisRequest.isPresent()) {
-            Button("Re-analyse") {
-                if let id = model.reanalysisRequest { Task { await model.reanalyze(id) } }
-                model.reanalysisRequest = nil
-            }
-        } message: {
-            Text("Every line is rebuilt from the original text, so changes you made to lines (their text, speaker or type) are replaced. Voices, casting notes and who you're playing are kept.")
-        }
         .alert("Greenroom", isPresented: $model.alert.isPresent()) {
             Button("OK") { model.alert = nil }
         } message: {
@@ -90,7 +82,6 @@ private struct Sidebar: View {
                             Button("Prepare All Audio…") { model.selectedScriptID = script.id; model.showPrepareAudio = true }
                             SendScriptLink(script: script)
                             Button("Share with Audio…") { model.selectedScriptID = script.id; model.exportPackage() }
-                            Button("Re-analyse Script…") { model.reanalysisRequest = script.id }
                             Divider()
                             Button("Delete…", role: .destructive) { deleting = script }
                         }
@@ -398,22 +389,12 @@ struct ScriptWorkspace: View {
                     ScriptSearch(script: script) { model.showFind = false }
                 }
                 let uncertain = script.blocks.filter { $0.confidence < ScriptParser.reviewThreshold }
-                Menu {
-                    if let first = uncertain.first {
-                        Button("Jump to First Unsure Block") { model.scrollTarget = first.id }
-                        Divider()
-                    }
-                    Button("Re-analyse Script…") { model.reanalysisRequest = script.id }
-                } label: {
-                    if model.reanalyzing.contains(script.id) {
-                        ProgressView().controlSize(.small)
-                    } else if uncertain.isEmpty {
-                        Label("Analysis", systemImage: "wand.and.rays")
-                    } else {
+                if let first = uncertain.first {
+                    Button { model.scrollTarget = first.id } label: {
                         Label("\(uncertain.count) to review", systemImage: "questionmark.circle")
                     }
+                    .help("Jump to the first block the analyser wasn't sure about. Right-click any block to fix it by hand.")
                 }
-                .help("Blocks the analyser wasn't sure about, and re-analysis. Right-click any block to fix it by hand.")
                 AudioReadinessButton(script: script)
                 Menu {
                     SendScriptLink(script: script)

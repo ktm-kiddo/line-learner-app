@@ -14,6 +14,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Removed
 
+- **Re-analyse Script** (Mac). It rebuilt every line from the original text, throwing away
+  any fixes made by hand, and was rarely what anyone wanted. The toolbar's analysis menu is now
+  a single button, shown only while some blocks need checking, that jumps to the first one.
 - **All payments.** Greenroom Supporter, the one-time in-app purchase, is gone, and everything
   it unlocked is free: the Apple Watch app and the Ghost Light, Prompt Book and Curtain Up
   themes. No purchase screens, App Store checks or StoreKit remain in the Mac, iPhone or Watch
