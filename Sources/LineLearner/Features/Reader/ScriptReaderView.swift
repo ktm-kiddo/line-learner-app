@@ -313,8 +313,10 @@ struct BlockRow: View {
             }
             // One gesture that reads the click count, so single clicks act at once instead of
             // waiting out the double-click interval; a double-click also opens the editor.
-            .onTapGesture {
-                guard model.editingBlockID != block.id else { return } // clicks inside the editor are for the editor
+            // Off while this line is being edited, so clicks reach its text fields (the cursor, a
+            // selection) instead of being taken by the line.
+            .gesture(TapGesture().onEnded {
+                guard model.editingBlockID != block.id else { return }
                 if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
                     model.editingBlockID = block.id
                     return
@@ -332,7 +334,7 @@ struct BlockRow: View {
                     // (Perform with nobody chosen would only pop an error; the header asks who you're playing.)
                     engine.jump(to: block.id, in: script.id)
                 }
-            }
+            }, including: model.editingBlockID == block.id ? .subviews : .all)
             .contextMenu { BlockActions(script: script, block: block) }
             // VoiceOver: each line is one element you can play from, edit or peek at.
             .accessibilityElement(children: .combine)
@@ -543,6 +545,12 @@ struct BlockEditor: View {
             model.editorDraft = text
             closed = false
             focus = .text
+            // Again a moment later: the double-click that opened the editor is still finishing,
+            // and could otherwise leave the line without a cursor.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(80))
+                if !closed, focus == nil { focus = .text }
+            }
         }
         // A change made from the line's menu while it's open (type, speaker) shows here too.
         .onChange(of: block.kind) { _, new in kind = new }

@@ -307,9 +307,14 @@ struct ScriptWorkspace: View {
             ScriptReaderView(script: script)
                 // Clicking the script hands the keyboard back to the rehearsal shortcuts.
                 .simultaneousGesture(TapGesture().onEnded {
+                    // Not while a line is open for editing: the click is for it (placing the cursor
+                    // in its text), and taking the keyboard back here left it without one.
+                    guard model.editingBlockID == nil else { return }
                     if isTyping { window.window?.makeFirstResponder(nil) }
                     focused = true
                 })
+                // Done editing: the keyboard goes back to the rehearsal shortcuts.
+                .onChange(of: model.editingBlockID) { _, id in if id == nil { focused = true } }
                 .overlay(alignment: .bottom) { RehearsalBar(script: script) }
                 // The floating transport (~350pt) still fits at this width.
                 .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
