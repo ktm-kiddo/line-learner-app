@@ -32,13 +32,14 @@ struct RehearsalBar: View {
                     SpeedMenu()
                     Spacer(minLength: 4)
                     if !engine.isListening {
-                        RoundButton(systemImage: "backward.fill", label: "Previous line") { engine.previous(in: script.id) }
+                        // Hold to keep stepping back (or forward) line by line.
+                        RoundButton(systemImage: "backward.fill", label: "Previous line", repeats: true) { engine.previous(in: script.id) }
                         Spacer(minLength: 4)
                     }
                     CenterControl(script: script)
                     if !engine.isListening {
                         Spacer(minLength: 4)
-                        RoundButton(systemImage: "forward.fill", label: "Next line") { engine.next(in: script.id) }
+                        RoundButton(systemImage: "forward.fill", label: "Next line", repeats: true) { engine.next(in: script.id) }
                     }
                     Spacer(minLength: 4)
                     MemoryMenu()
@@ -162,6 +163,8 @@ private struct CenterControl: View {
 private struct RoundButton: View {
     var systemImage: String
     var label: String
+    /// Held down, the action repeats (at the system's key-repeat pace) until it's let go.
+    var repeats = false
     var action: () -> Void
 
     var body: some View {
@@ -172,6 +175,7 @@ private struct RoundButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .buttonRepeatBehavior(repeats ? .enabled : .disabled)
         .accessibilityLabel(label)
     }
 }
