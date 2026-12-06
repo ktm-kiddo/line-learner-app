@@ -65,6 +65,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- **Find** (Mac) shows its results in full: the list had shrunk to a sliver that cut the first
+  line in half.
 - When the microphone opened for your line, the rehearsal flipped rapidly between paused and
   playing (and, before that, an AirPods press crashed the app). Both came from an attempt to
   make the AirPods' stem pause while listening, which has been taken out.

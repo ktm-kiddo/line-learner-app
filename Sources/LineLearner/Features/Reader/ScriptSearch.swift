@@ -9,6 +9,9 @@ struct ScriptSearch: View {
     var close: () -> Void
     @State private var selection = 0
     @FocusState private var fieldFocused: Bool
+    /// The results' height, measured: a scroll view in a popover has no height of its own, so
+    /// unsized it shrank to a sliver that cut the first result in half.
+    @State private var resultsHeight: CGFloat = 0
 
     struct Match: Identifiable {
         var id: UUID { block.id }
@@ -53,8 +56,10 @@ struct ScriptSearch: View {
                             }
                         }
                         .padding(6)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resultsHeight = $0 }
                     }
-                    .frame(maxHeight: 380)
+                    // Until measured, a guess of about one two-line row per result.
+                    .frame(height: min(380, resultsHeight > 0 ? resultsHeight : CGFloat(matches.count) * 52 + 12))
                     .onChange(of: selection) { _, index in if matches.indices.contains(index) { proxy.scrollTo(matches[index].id) } }
                 }
             }
