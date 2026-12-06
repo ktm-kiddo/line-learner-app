@@ -373,6 +373,9 @@ actor BreezeEngine {
                 audio = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
                 if audio.size == 0:
                     raise RuntimeError("no audio was produced")
+                # Ease out the last 15 ms: audio that stops mid-wave ends on an audible click.
+                fade = min(audio.size, int(model.sample_rate * 0.015))
+                audio[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
                 wavfile.write(request["out"], model.sample_rate, audio)
                 mx.clear_cache()
                 reply({"id": request.get("id"), "ok": True,

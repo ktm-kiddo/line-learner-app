@@ -1,4 +1,5 @@
 import AVFoundation
+import LineLearnerCore
 import KokoroVoice
 import Foundation
 
@@ -128,9 +129,9 @@ nonisolated extension AudioEffects {
         let threshold = max(0.004, peak * 0.02)
         var first = 0
         while first < n, abs(data[first]) < threshold { first += 1 }
-        var last = n - 1
-        while last > first, abs(data[last]) < threshold { last -= 1 }
         let rate = buffer.format.sampleRate
+        // Ends with the speech itself: a click or crunch some voices leave after the line isn't played.
+        let last = max(first, SpeechTail.end(of: UnsafeBufferPointer(start: data, count: n), sampleRate: rate, threshold: threshold) - 1)
         let start = max(0, first - Int(rate * 0.03))
         let end = min(n, last + 1 + Int(rate * 0.09))
         return end > start ? AVAudioFramePosition(start)..<AVAudioFramePosition(end) : 0..<AVAudioFramePosition(n)
