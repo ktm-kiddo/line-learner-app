@@ -14,7 +14,7 @@ import LineLearnerCore
 nonisolated struct BreezeProvider: SpeechProvider {
     static let providerID = "breeze"
     var id: String { Self.providerID }
-    var displayName: String { "Breeze TTS 2 (on this Mac)" }
+    var displayName: String { "Breeze TTS 2" }
     /// Kept compressed, like every other voice's clips (`ClipEncoding`): Breeze writes WAV, which
     /// is encoded as it arrives. (Clips from before are `.wav`, and adopted: see `VoiceService.cachedURL`.)
     var fileExtension: String { "caf" }

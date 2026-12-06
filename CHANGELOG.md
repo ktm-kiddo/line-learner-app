@@ -46,6 +46,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- Voice kinds are named **Apple Voices, Breeze TTS 2, Kokoro** and **OpenRouter (online)**:
+  only the one that needs the internet is marked, instead of “(on this Mac)” on two of the three
+  that all run on the Mac.
 - The **Natural Voices** suggestion in the Cast panel (Mac) is made once. Closing it, using it
   or moving on from it hides it for good, and its switch in Settings → Voices is gone: Natural
   Voices themselves are still there to download.

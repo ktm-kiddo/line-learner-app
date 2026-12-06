@@ -13,7 +13,7 @@ nonisolated struct KokoroProvider: SpeechProvider {
     /// The retired local-server option, which ran Kokoro's voices; voices saved with it play here.
     static let legacyProviderID = "custom"
     var id: String { Self.providerID }
-    var displayName: String { "Kokoro (on this Mac)" }
+    var displayName: String { "Kokoro" }
     var fileExtension: String { "caf" }
     var isReady: Bool { LocalModelCatalog.isInstalled(LocalModelCatalog.kokoro) }
     var setupLabel: String { "Download Kokoro…" }

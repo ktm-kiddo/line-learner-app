@@ -18,7 +18,7 @@ nonisolated struct OpenRouterProvider: SpeechProvider {
     var listeningLocale: String?
 
     var id: String { Self.providerID }
-    var displayName: String { "OpenRouter" }
+    var displayName: String { "OpenRouter (online)" }
     var setupLabel: String { "Sign In to OpenRouter…" }
     var fileExtension: String { "mp3" }
     var isReady: Bool { !(apiKey ?? "").isEmpty }
