@@ -26,7 +26,7 @@ struct ExportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Export Audio").font(.title2.bold())
+            Text("Create Audio Track").font(.title2.bold())
             VStack(spacing: 8) {
                 ForEach(AudioExporter.Kind.allCases) { k in
                     KindCard(kind: k, selected: options.kind == k, disabled: k != .readThrough && script.myCharacterIDs.isEmpty) { options.kind = k }
@@ -59,7 +59,7 @@ struct ExportView: View {
                     .disabled(task != nil)
                 Spacer()
                 Button(task == nil ? "Close" : "Cancel") { task?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Export…") { export() }
+                Button("Create…") { export() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .disabled(task != nil || needsCharacter)

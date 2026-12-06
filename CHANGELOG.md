@@ -31,8 +31,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   and the greyed-out “Voice Audio Not Made Yet” (Regenerate Voice Audio only appears once
   there's audio to regenerate).
 - **Export** (Mac) is down to **Send Script** (AirDrop, Messages, Mail), **Send Script with
-  Audio** and **Export Audio**. Gone: “Greenroom File”, which saved the same file as Send Script;
-  Fountain Screenplay; and Sides with My Lines Marked. The Export button's icon is also centred now.
+  Audio** and **Create Audio Track** (formerly Export Audio). Gone: “Greenroom File”, which
+  saved the same file as Send Script; Fountain Screenplay; and Sides with My Lines Marked. The Export button's icon is also centred now.
 - **Re-analyse Script** (Mac). It rebuilt every line from the original text, throwing away
   any fixes made by hand, and was rarely what anyone wanted. The toolbar's analysis menu is now
   a single button, shown only while some blocks need checking, that jumps to the first one.

@@ -147,7 +147,7 @@ struct LineLearnerCommands: Commands {
         }
         CommandGroup(after: .importExport) {
             Button("Prepare All Audio…") { if hasScript { model.showPrepareAudio = true } }
-            Button("Export Audio…") { if hasScript { model.showExport = true } }
+            Button("Create Audio Track…") { if hasScript { model.showExport = true } }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         CommandGroup(after: .textEditing) {

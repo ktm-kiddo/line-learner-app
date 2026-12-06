@@ -418,7 +418,7 @@ struct ScriptWorkspace: View {
                 AudioReadinessButton(script: script)
                 Menu {
                     SendScriptLink(script: script)
-                    Button("Export Audio…", systemImage: "waveform") { model.showExport = true }
+                    Button("Create Audio Track…", systemImage: "waveform") { model.showExport = true }
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
