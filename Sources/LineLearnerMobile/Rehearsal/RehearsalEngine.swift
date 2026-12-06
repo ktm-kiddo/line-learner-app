@@ -156,7 +156,13 @@ final class RehearsalEngine {
         }
     }
 
-    func pause() { halt(keepingMicrophone: false) }
+    /// Also lets the speaker go to sleep at once, rather than after the keep-alive between lines:
+    /// while it's awake, iOS takes the app to be still playing, and the lock screen keeps
+    /// offering pause.
+    func pause() {
+        halt(keepingMicrophone: false)
+        player.shutDown()
+    }
 
     /// Stops the run. `keepingMicrophone`: it's about to carry on (from another line, or replanned),
     /// so the microphone stays on: with the phone locked, iOS wouldn't turn it back on.
@@ -320,6 +326,7 @@ final class RehearsalEngine {
         speaker = nil
         runTask = nil
         isActive = false
+        player.shutDown() // the curtain: nothing follows, so no need to keep the speaker awake
     }
 
     /// Plays one or more voices. A line that can't be voiced is reported and skipped, so the run continues.

@@ -203,6 +203,9 @@ struct SettingsSheet: View {
                         }
                     }
                 }
+                if let scriptID = model.openScriptID {
+                    PrepareScriptSection(scriptID: scriptID)
+                }
                 Section {
                     Picker("Pacing", selection: $settings.pacing) {
                         ForEach(Pacing.allCases) { Text($0.title).tag($0) }

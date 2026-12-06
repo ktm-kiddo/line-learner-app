@@ -130,6 +130,24 @@ final class PhoneModel {
                 report.append("\(role.name): failed: \(error.localizedDescription)")
             }
         }
+        // Preparing the whole scene: every line made and kept, then let go again.
+        library.add(script)
+        let options = engine.options(for: script)
+        let start = Date()
+        do {
+            try await voices.prepare(script, options: options) { _, _ in }
+            let count = voices.preparedCount(of: script, options: options)
+            report.append(String(format: "prepared %d of %d lines in %.1f s, %d KB kept", count.done, count.total,
+                                 Date().timeIntervalSince(start), Int(voices.preparedBytes / 1000)))
+            let again = Date()
+            try await voices.prepare(script, options: options) { _, _ in }
+            report.append(String(format: "preparing again: %.2f s", Date().timeIntervalSince(again)))
+            voices.removePrepared(script.id)
+            report.append("after removing: \(voices.preparedCount(of: script, options: options).done) kept, \(voices.preparedBytes) bytes")
+        } catch {
+            report.append("prepare failed: \(error.localizedDescription)")
+        }
+        library.delete(script.id)
         let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kokoro-check.txt")
         try? (report.joined(separator: "\n") + "\ndone\n").write(to: out, atomically: true, encoding: .utf8)
     }
@@ -321,7 +339,67 @@ final class PhoneModel {
 
     func delete(_ scriptID: UUID) {
         if openScriptID == scriptID { path = [] }
+        if preparing?.scriptID == scriptID { stopPreparing() }
+        voices.removePrepared(scriptID)
         library.delete(scriptID)
+    }
+
+    // MARK: Preparing a whole script
+
+    /// A script's lines being made ahead, all of them, to keep.
+    struct Preparing: Equatable {
+        var scriptID: UUID
+        var done = 0
+        var total = 0
+    }
+    private(set) var preparing: Preparing?
+    /// Bumped when prepared lines are added or removed, so what shows them redraws.
+    private(set) var preparedVersion = 0
+    @ObservationIgnored private var prepareTask: Task<Void, Never>?
+
+    /// How much of a script is prepared, as things stand.
+    func preparedCount(of scriptID: UUID) -> (done: Int, total: Int) {
+        _ = preparedVersion
+        guard let script = library.script(scriptID) else { return (0, 0) }
+        return voices.preparedCount(of: script, options: engine.options(for: script))
+    }
+
+    /// Makes every line of a script now, one after another (after anything the rehearsal is
+    /// waiting for), and keeps them: it then plays offline and never waits. One script at a time.
+    func prepare(_ scriptID: UUID) {
+        guard let script = library.script(scriptID), preparing == nil else { return }
+        preparing = Preparing(scriptID: scriptID)
+        Screen.keepAwake(true)
+        prepareTask = Task {
+            defer {
+                preparing = nil
+                prepareTask = nil
+                preparedVersion += 1
+                if !engine.isActive { Screen.keepAwake(false) }
+            }
+            do {
+                try await voices.prepare(script, options: engine.options(for: script)) { done, total in
+                    self.preparing?.done = done
+                    self.preparing?.total = total
+                }
+            } catch is CancellationError {
+            } catch {
+                guard !Task.isCancelled else { return }
+                notice = Notice(title: "Couldn't prepare “\(script.title)”", message: error.localizedDescription)
+            }
+        }
+    }
+
+    func stopPreparing() {
+        prepareTask?.cancel()
+        voices.stopPreparing()
+    }
+
+    /// Lets go of a script's prepared lines. They're made again as you rehearse, as before.
+    func removePrepared(_ scriptID: UUID) {
+        if preparing?.scriptID == scriptID { stopPreparing() }
+        voices.removePrepared(scriptID)
+        preparedVersion += 1
     }
 
     // MARK: Apple Watch

@@ -7,6 +7,13 @@ import LineLearnerCore
 import KokoroVoice
 #endif
 
+#if canImport(KokoroVoice)
+typealias KokoroPriority = KokoroEngine.Priority
+#else
+/// How soon a line is wanted (on Apple Watch, where nothing is rendered by Kokoro, only in name).
+enum KokoroPriority { case now, soon, later }
+#endif
+
 /// What plays for each spoken step: a clip that came with the script (a recording, or a voice
 /// only a Mac can make), otherwise the line read here by Kokoro, the same voices the Mac has,
 /// in the voice the character is cast with. Until Kokoro's voices are downloaded (and on Apple
@@ -32,6 +39,8 @@ final class Voices {
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored let spokenDirectory: URL
+    /// Lines prepared ahead for whole scripts (`prepare`): kept, unlike the cache, until removed.
+    @ObservationIgnored let keptDirectory: URL
     @ObservationIgnored let speedDirectory: URL
     @ObservationIgnored private var inflight: [String: Task<URL, Error>] = [:]
     @ObservationIgnored private var stretching: [String: Task<URL, Error>] = [:]
@@ -48,10 +57,19 @@ final class Voices {
         self.settings = settings
         let caches = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("LineLearner")
         spokenDirectory = caches.appendingPathComponent("Spoken", isDirectory: true)
+        // (Beside a cache folder given for tests, so they never touch the real one.)
+        keptDirectory = cacheDirectory.map { $0.appendingPathComponent("Prepared", isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("LineLearner/Prepared", isDirectory: true)
         speedDirectory = caches.appendingPathComponent("Speed", isDirectory: true)
-        for directory in [spokenDirectory, speedDirectory] {
+        for directory in [spokenDirectory, speedDirectory, keptDirectory] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
+        // They can be made again, so they shouldn't fill the user's iCloud backup.
+        var kept = keptDirectory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? kept.setResourceValues(values)
         refreshKokoro()
     }
 
@@ -95,23 +113,25 @@ final class Voices {
     func isReady(_ part: Part) -> Bool {
         switch part.source {
         case .file: true
-        case .device, .kokoro: FileManager.default.fileExists(atPath: spokenURL(for: part).path)
+        case .device: FileManager.default.fileExists(atPath: spokenURL(for: part).path)
+        case .kokoro: keptURL(for: part).map { FileManager.default.fileExists(atPath: $0.path) } == true
+            || FileManager.default.fileExists(atPath: spokenURL(for: part).path)
         }
     }
 
-    /// The audio file for a part, rendering it here if need be. `urgent`: it's about to be
-    /// played, so it goes ahead of lines being made ready for later.
-    func file(for part: Part, urgent: Bool = true) async throws -> URL {
+    /// The audio file for a part, rendering it here if need be, as soon as `priority` says.
+    func file(for part: Part, priority: KokoroPriority = .now) async throws -> URL {
         switch part.source {
         case .file(let url):
             return url
         case .kokoro(let text, let voiceID, let rate, let pitch):
             #if canImport(KokoroVoice)
+            if let kept = keptURL(for: part), FileManager.default.fileExists(atPath: kept.path) { return kept }
             let url = spokenURL(for: part)
             if FileManager.default.fileExists(atPath: url.path) { return url }
             // Kokoro speaks at the cast speed itself; pitch is shifted afterwards.
             guard abs(pitch - 1) >= 0.01 else {
-                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: url, urgent: urgent)
+                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: url, priority: priority)
                 return url
             }
             let key = url.lastPathComponent
@@ -121,7 +141,7 @@ final class Voices {
             let task = Task<URL, Error> {
                 let plain = FileManager.default.temporaryDirectory.appendingPathComponent("kokoro-plain-\(UUID().uuidString).caf")
                 defer { try? FileManager.default.removeItem(at: plain) }
-                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: plain, urgent: urgent, compressed: false)
+                try await KokoroEngine.shared.render(text, voice: voiceID, speed: rate, to: plain, priority: priority, compressed: false)
                 try await Task.detached(priority: .userInitiated) { try KokoroPitch.shift(plain, to: url, pitch: pitch) }.value
                 return url
             }
@@ -167,6 +187,111 @@ final class Voices {
         }
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return spokenDirectory.appendingPathComponent(String(digest.prefix(40)) + ".caf")
+    }
+
+    /// Where a Kokoro line prepared ahead is kept (the same name as in the cache).
+    private func keptURL(for part: Part) -> URL? {
+        guard case .kokoro = part.source else { return nil }
+        return keptDirectory.appendingPathComponent(spokenURL(for: part).lastPathComponent)
+    }
+
+    // MARK: Preparing whole scripts
+
+    /// Every Kokoro line a script can need (each part read in Listen, and the cues of a cue
+    /// drill), each once.
+    func preparableParts(of script: Script, options: RehearsalOptions) -> [Part] {
+        guard hasKokoro else { return [] }
+        var listen = options
+        listen.mode = .listen
+        listen.myCharacters = [] // your lines too: Listen reads them, and a mistake replays them
+        listen.silenceMyLinesInListen = false
+        listen.cueStyle = .everything
+        var drill = options
+        drill.mode = .perform
+        drill.cueStyle = .cuesOnly(lastWords: RehearsalDefaults.cueWords)
+        var seen = Set<String>()
+        return [listen, drill].flatMap { RehearsalPlanner.steps(for: script, options: $0) }.flatMap { step -> [Part] in
+            guard case .speak(let who, let text, let direction) = step.action else { return [] }
+            return parts(for: who, text: text, direction: direction, in: script)
+        }.filter { part in
+            guard case .kokoro = part.source else { return false }
+            return seen.insert(spokenURL(for: part).lastPathComponent).inserted
+        }
+    }
+
+    /// How much of a script is prepared: lines kept, of those it needs.
+    func preparedCount(of script: Script, options: RehearsalOptions) -> (done: Int, total: Int) {
+        let parts = preparableParts(of: script, options: options)
+        return (parts.filter { keptURL(for: $0).map { FileManager.default.fileExists(atPath: $0.path) } == true }.count, parts.count)
+    }
+
+    /// Renders every line of a script that isn't kept yet, after anything the rehearsal needs,
+    /// and keeps them. Lines kept for the script before that it no longer needs are let go.
+    func prepare(_ script: Script, options: RehearsalOptions, progress: @escaping (Int, Int) -> Void) async throws {
+        let parts = preparableParts(of: script, options: options)
+        let names = Set(parts.compactMap { keptURL(for: $0)?.lastPathComponent })
+        // Listed from the start (with what was kept before), so lines kept as it goes are never
+        // taken for leftovers, even if it's stopped halfway.
+        try saveKept(names.union(keptList(script.id)), for: script.id)
+        var done = 0
+        progress(0, parts.count)
+        for part in parts {
+            try Task.checkCancellation()
+            guard let kept = keptURL(for: part) else { continue }
+            if !FileManager.default.fileExists(atPath: kept.path) {
+                // Rendered into the cache as usual (so the rehearsal shares it if it gets there first), then moved.
+                let made = try await file(for: part, priority: .later)
+                if made != kept {
+                    try? FileManager.default.removeItem(at: kept)
+                    try FileManager.default.moveItem(at: made, to: kept)
+                }
+            }
+            done += 1
+            progress(done, parts.count)
+        }
+        try saveKept(names, for: script.id)
+    }
+
+    /// Stops rendering lines for `prepare` (the task calling it should be cancelled too).
+    func stopPreparing() {
+        #if canImport(KokoroVoice)
+        KokoroEngine.shared.cancelLater()
+        #endif
+    }
+
+    /// Lets go of a script's prepared lines (those no other script keeps too).
+    func removePrepared(_ scriptID: UUID) {
+        try? FileManager.default.removeItem(at: keptListURL(scriptID))
+        removeUnkept()
+    }
+
+    /// Bytes of prepared lines on this device.
+    var preparedBytes: Int64 {
+        let files = (try? FileManager.default.contentsOfDirectory(at: keptDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.filter { $0.pathExtension == "caf" }.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    /// Which kept files each script uses, so removing one script's never takes another's.
+    private func keptListURL(_ scriptID: UUID) -> URL { keptDirectory.appendingPathComponent("\(scriptID.uuidString).json") }
+
+    private func keptList(_ scriptID: UUID) -> Set<String> {
+        Set((try? JSONDecoder().decode([String].self, from: Data(contentsOf: keptListURL(scriptID)))) ?? [])
+    }
+
+    private func saveKept(_ names: Set<String>, for scriptID: UUID) throws {
+        try JSONEncoder().encode(names.sorted()).write(to: keptListURL(scriptID), options: .atomic)
+        removeUnkept()
+    }
+
+    /// Deletes kept lines no script lists any more (left by an edit, a recast, or a removed script).
+    private func removeUnkept() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: keptDirectory, includingPropertiesForKeys: nil)) ?? []
+        let used = files.filter { $0.pathExtension == "json" }
+            .compactMap { try? JSONDecoder().decode([String].self, from: Data(contentsOf: $0)) }
+            .reduce(into: Set<String>()) { $0.formUnion($1) }
+        for file in files where file.pathExtension == "caf" && !used.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     // MARK: Speed
@@ -227,7 +352,7 @@ final class Voices {
             let rate = speed * part.rate
             guard !isReady(part) || abs(rate - 1) > 0.01 else { continue }
             Task {
-                guard let url = try? await file(for: part, urgent: false) else { return }
+                guard let url = try? await file(for: part, priority: .soon) else { return }
                 _ = try? await playable(url, rate: rate)
             }
         }
