@@ -478,62 +478,156 @@ struct BlockActions: View {
 // MARK: - Inline editor
 
 /// Double-click a line and it becomes editable right where it sits, in its own type — no panel.
-/// Return (or clicking away) saves, Escape cancels, Option-Return adds a line break. Type and
-/// speaker changes live in the ••• and right-click menus; typing a new name over the speaker's
-/// reassigns the line (or adds that character).
+/// It stays open until you're done with it: Return or Done saves, Escape or Cancel discards,
+/// Option-Return adds a line break, and clicking another line saves and closes it. Losing focus
+/// (another window, a dictation app pasting in) never closes it. Who says the line is chosen
+/// right here, from the cast; a new line starts with nobody, so it's always a deliberate choice.
 struct BlockEditor: View {
     @Environment(AppModel.self) private var model
     let scriptID: UUID
     let block: Block
     @State private var text = ""
-    @State private var name = ""
+    @State private var kind: BlockKind = .dialogue
+    @State private var speakerID: UUID?
+    @State private var addingName = false
+    @State private var newName = ""
+    @State private var needsSpeaker = false
     @State private var closed = false
     @FocusState private var focus: Field?
     private enum Field { case name, text }
 
     var body: some View {
         let scale = model.settings.textScale
-        let role = model.store.script(scriptID)?.character(block.characterID)
-        let color = block.kind == .dialogue ? Theme.color(for: role) : Theme.narrator
-        VStack(alignment: .leading, spacing: 6) {
-            if block.kind == .dialogue {
-                TextField("CHARACTER", text: $name)
-                    .textFieldStyle(.plain)
-                    .focused($focus, equals: .name)
-                    .font(.system(size: 15 * scale, weight: .semibold))
-                    .foregroundStyle(color)
-                    .onSubmit { focus = .text }
+        let script = model.store.script(scriptID)
+        let role = script?.character(speakerID)
+        let color = kind == .dialogue ? Theme.color(for: role) : Theme.narrator
+        VStack(alignment: .leading, spacing: 10) {
+            if let script, kind == .dialogue || kind == .direction {
+                speakerPicker(script)
             }
             TextField(prompt, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .focused($focus, equals: .text)
                 .font(font(scale))
-                .foregroundStyle(block.kind == .direction ? .secondary : .primary)
-                .lineSpacing(block.kind == .dialogue ? 6 : 5)
+                .foregroundStyle(kind == .direction ? .secondary : .primary)
+                .lineSpacing(kind == .dialogue ? 6 : 5)
                 .onSubmit { commit() }
+                .onChange(of: text) { _, new in model.editorDraft = new }
+            HStack(spacing: 10) {
+                if needsSpeaker {
+                    Label("Choose who says this line", systemImage: "person.crop.circle.badge.questionmark")
+                        .foregroundStyle(.orange)
+                } else {
+                    Text("Return to save · Esc to cancel · ⌥Return for a new line")
+                        .foregroundStyle(.tertiary)
+                }
+                Spacer(minLength: 8)
+                Button("Cancel") { cancel() }
+                    .buttonStyle(.borderless)
+                Button("Done") { commit() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+            .font(.caption)
         }
         .onKeyPress(.escape) { cancel(); return .handled }
         .padding(.horizontal, 24)
-        .padding(.vertical, block.kind == .dialogue ? 12 : 8)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.14))
         .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 4) }
         .onAppear {
             text = block.plainText
-            name = role?.name ?? ""
+            kind = block.kind
+            speakerID = block.kind == .dialogue ? block.characterID : nil
+            model.editorDraft = text
             closed = false
             focus = .text
         }
-        .onChange(of: focus) { _, new in
-            // Clicking elsewhere saves. Checked a beat later: tabbing between the fields passes through nil.
-            guard new == nil else { return }
-            Task { @MainActor in if focus == nil { commit() } }
+        // A change made from the line's menu while it's open (type, speaker) shows here too.
+        .onChange(of: block.kind) { _, new in kind = new }
+        .onChange(of: block.characterID) { _, new in if let new { speakerID = new; needsSpeaker = false } }
+        // Back from another app (a dictation app, say): the cursor is back in the line.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !closed, focus == nil, !addingName { focus = .text }
         }
-        .onDisappear { commit() } // e.g. switching scripts mid-edit
+        .onDisappear { commit(force: true) } // another line clicked, or the script switched mid-edit
+    }
+
+    /// The cast as chips: click who says the line (or make it a stage direction, or add someone new).
+    @ViewBuilder private func speakerPicker(_ script: Script) -> some View {
+        WordFlow(spacing: 6, lineSpacing: 6) {
+            ForEach(script.characters) { role in
+                let selected = kind == .dialogue && speakerID == role.id
+                let color = Theme.color(for: role)
+                Button {
+                    kind = .dialogue
+                    speakerID = role.id
+                    needsSpeaker = false
+                    focus = .text
+                } label: {
+                    HStack(spacing: 5) {
+                        CharacterAvatar(character: role, size: 16)
+                        Text(role.displayName).font(.caption.weight(.medium))
+                    }
+                    .padding(.leading, 3).padding(.trailing, 8).padding(.vertical, 3)
+                    .foregroundStyle(selected ? .white : .primary)
+                    .background(Capsule().fill(selected ? AnyShapeStyle(color.gradient) : AnyShapeStyle(color.opacity(0.12))))
+                    .overlay(Capsule().strokeBorder(needsSpeaker ? Color.orange.opacity(0.6) : .clear))
+                }
+                .buttonStyle(.plain)
+                .help("\(role.name) says this line")
+            }
+            if addingName {
+                TextField("Name", text: $newName)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+                    .frame(width: 130)
+                    .focused($focus, equals: .name)
+                    .onSubmit { addCharacter() }
+                    .onKeyPress(.escape) { addingName = false; focus = .text; return .handled }
+            } else {
+                chip("New Character", systemImage: "plus", selected: false) {
+                    newName = ""
+                    addingName = true
+                    focus = .name
+                }
+                .help("Someone not in the cast yet")
+            }
+            chip("Stage Direction", systemImage: "text.alignleft", selected: kind == .direction) {
+                kind = .direction
+                speakerID = nil
+                needsSpeaker = false
+                focus = .text
+            }
+            .help("Not spoken by anyone: a stage direction")
+        }
+    }
+
+    private func chip(_ title: String, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .foregroundStyle(selected ? .white : .secondary)
+                .background(Capsule().fill(selected ? AnyShapeStyle(Theme.narrator.gradient) : AnyShapeStyle(.quaternary.opacity(0.5))))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func addCharacter() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        addingName = false
+        if !name.isEmpty, let id = model.character(named: name, in: scriptID) {
+            kind = .dialogue
+            speakerID = id
+            needsSpeaker = false
+        }
+        focus = .text
     }
 
     private var prompt: String {
-        switch block.kind {
+        switch kind {
         case .dialogue: "Type the line… (stage business in parentheses)"
         case .direction: "Stage direction"
         case .sceneHeading: "Scene heading"
@@ -542,7 +636,7 @@ struct BlockEditor: View {
     }
 
     private func font(_ scale: Double) -> Font {
-        switch block.kind {
+        switch kind {
         case .dialogue: .system(size: 24 * scale)
         case .direction: .system(size: 19 * scale).italic()
         case .sceneHeading: .system(size: 26 * scale, weight: .bold)
@@ -552,30 +646,39 @@ struct BlockEditor: View {
 
     private func cancel() {
         closed = true
+        model.editorDraft = ""
         model.editingBlockID = nil
     }
 
-    private func commit() {
+    /// Saves and closes. A line still waiting for its speaker stays open, unless it's being
+    /// closed anyway (`force`), when it's saved with a likely speaker and marked unsure.
+    private func commit(force: Bool = false) {
         guard !closed else { return }
-        closed = true
-        defer { if model.editingBlockID == block.id { model.editingBlockID = nil } }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var speaker = speakerID
+        var confidence = 1.0
+        if kind == .dialogue, speaker == nil, !trimmed.isEmpty {
+            guard force else {
+                needsSpeaker = true
+                return
+            }
+            if let script = model.store.script(scriptID), let i = script.index(ofBlock: block.id) {
+                speaker = AppModel.likelySpeaker(at: i, in: script)
+            }
+            confidence = 0.5 // shows the "?" so the guess gets checked
+        }
+        closed = true
+        model.editorDraft = ""
+        defer { if model.editingBlockID == block.id { model.editingBlockID = nil } }
         // An empty new line is removed when the editor closes; an emptied one is left as it was.
         guard !trimmed.isEmpty else { return }
-        var speaker: UUID?
-        if block.kind == .dialogue {
-            let current = model.store.script(scriptID)?.character(block.characterID)
-            let typed = name.trimmingCharacters(in: .whitespaces)
-            speaker = typed.isEmpty || typed.caseInsensitiveCompare(current?.name ?? "") == .orderedSame
-                ? block.characterID : model.character(named: typed, in: scriptID)
-        }
+        let kind = kind
         model.update(scriptID) { s in
             guard let i = s.index(ofBlock: block.id) else { return }
-            // Kind and speaker come from the live block, so a menu change made mid-edit sticks.
-            let kind = s.blocks[i].kind
+            s.blocks[i].kind = kind
             s.blocks[i].segments = kind == .dialogue ? Segment.parse(trimmed) : [.spoken(trimmed)]
-            if kind == .dialogue { s.blocks[i].characterID = speaker ?? s.blocks[i].characterID ?? s.characters.first?.id }
-            s.blocks[i].confidence = 1
+            s.blocks[i].characterID = kind == .dialogue ? speaker : nil
+            s.blocks[i].confidence = confidence
         }
     }
 }

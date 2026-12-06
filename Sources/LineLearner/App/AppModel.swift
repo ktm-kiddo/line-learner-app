@@ -48,14 +48,20 @@ final class AppModel {
     var showInspector = true
     var editingBlockID: UUID? {
         didSet {
-            // A line added by hand and closed without typing anything is removed again.
+            // A line added by hand and closed without typing anything is removed again. (Not one
+            // with words still in its editor: they're saved as the editor closes, just after this.)
+            let draft = editorDraft
+            editorDraft = ""
             guard let old = oldValue, old != editingBlockID,
+                  draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let script = store.scripts.first(where: { $0.index(ofBlock: old) != nil }),
                   let block = script.blocks.first(where: { $0.id == old }),
                   block.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             update(script.id) { $0.blocks.removeAll { $0.id == old } }
         }
     }
+    /// The words in the open line editor, not yet saved.
+    @ObservationIgnored var editorDraft = ""
     /// Block the reader should scroll to (scene navigation).
     var scrollTarget: UUID?
     /// Whether the rehearsal's current line is above (true) or below (false) the part of the
@@ -428,7 +434,8 @@ final class AppModel {
         update(scriptID) { s in
             let index = blockID.flatMap { s.index(ofBlock: $0) }
             let at = index.map { above ? $0 : $0 + 1 } ?? s.blocks.count
-            let block = Block(kind: .dialogue, characterID: Self.likelySpeaker(at: at, in: s), segments: [], confidence: 1)
+            // Nobody says it yet: the editor asks who does, rather than guessing.
+            let block = Block(kind: .dialogue, characterID: nil, segments: [], confidence: 1)
             s.blocks.insert(block, at: at)
             added = block.id
         }
