@@ -24,7 +24,7 @@ struct RootView: View {
                 // carry over from the previous one.
                 ScriptWorkspace(script: script).id(script.id)
             } else {
-                WelcomeView().frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                WelcomeView().frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .sheet(isPresented: $model.showImport, onDismiss: { importURL = nil }) {
@@ -279,6 +279,19 @@ struct ScriptWorkspace: View {
     @Environment(AppModel.self) private var model
     let script: Script
     @FocusState private var focused: Bool
+    /// This workspace's width: decides whether the Cast panel sits beside the page or over it.
+    @State private var width: CGFloat = 1200
+    private static let castWidth: CGFloat = 320
+    /// Below this much room for the page, the Cast panel floats instead of taking a column.
+    private static let pageRoom: CGFloat = 520
+
+    private var castPanel: some View {
+        CastInspector(script: script)
+            .frame(width: Self.castWidth)
+            .frame(maxHeight: .infinity)
+            .background(PaperBackground())
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -286,6 +299,10 @@ struct ScriptWorkspace: View {
         // inspector next to a scroll view inside a split view with a toolbar gets AppKit stuck in an
         // endless constraint-update loop (the window then crashes). The floating bar is an overlay,
         // never a ZStack sibling, so it can't take part in the reader's layout either.
+        // When there isn't room for the page and the Cast panel side by side, the panel floats over
+        // the page's trailing edge instead of demanding more width: content that's wider than the
+        // window gets clipped on both sides, so the floors here are kept small on purpose.
+        let castFloats = model.showInspector && width < Self.pageRoom + Self.castWidth
         HStack(spacing: 0) {
             ScriptReaderView(script: script)
                 // Clicking the script hands the keyboard back to the rehearsal shortcuts.
@@ -294,17 +311,22 @@ struct ScriptWorkspace: View {
                     focused = true
                 })
                 .overlay(alignment: .bottom) { RehearsalBar(script: script) }
-                // Below this the page and the floating rehearsal bar get crushed; the window stops shrinking instead.
-                .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
-            if model.showInspector {
+                // The floating transport (~350pt) still fits at this width.
+                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .trailing) {
+                    if castFloats {
+                        castPanel
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .shadow(color: .black.opacity(0.25), radius: 18, y: 4)
+                            .padding(10)
+                    }
+                }
+            if model.showInspector && !castFloats {
                 Divider()
-                CastInspector(script: script)
-                    .frame(width: 320)
-                    .frame(maxHeight: .infinity)
-                    .background(PaperBackground())
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                castPanel
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .animation(.smooth(duration: 0.25), value: model.showInspector)
         .focusable()
         .focused($focused)
