@@ -66,6 +66,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- The welcome screen (Mac) shows Greenroom's icon, the highlighted script page, instead of the
+  old theatre masks.
 - Holding **⏭ or ⏮** (the keyboard's media keys, or a headphone button) runs through the
   lines until you let go, then plays on from there if it was playing (Mac and iPhone).
 - **Find** (Mac) shows its results in full: the list had shrunk to a sliver that cut the first

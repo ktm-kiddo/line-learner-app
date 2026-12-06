@@ -424,10 +424,8 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            Image(systemName: "theatermasks.fill")
-                .font(.system(size: 76))
-                .foregroundStyle(LinearGradient(colors: [Theme.color(forIndex: 0), Theme.color(forIndex: 3)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .symbolEffect(.bounce, options: .nonRepeating)
+            AppLogo(size: 104)
+                .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
             VStack(spacing: 6) {
                 Text("Greenroom").font(.system(size: 34, weight: .bold, design: .serif))
                 Text("Learn your lines by running scenes with a cast of voices\nthat waits for you to say yours.")
