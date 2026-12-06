@@ -14,6 +14,13 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Removed
 
+- From a line's menu (Mac): Rehearse This Scene, Rehearse This Act and Merge with Previous,
+  and the greyed-out “Voice Audio Not Made Yet” (Regenerate Voice Audio only appears once
+  there's audio to regenerate).
+- **Export** (Mac) is down to two choices: **Send Script** (AirDrop, Messages, Mail) and
+  **Export Audio**. Gone: “Greenroom File”, which saved the same file as Send Script; Fountain
+  Screenplay; Sides with My Lines Marked; and Share Script with Audio. A `.linelearnerpack`
+  someone already sent you still opens. The Export button's icon is also centred now.
 - **Re-analyse Script** (Mac). It rebuilt every line from the original text, throwing away
   any fixes made by hand, and was rarely what anyone wanted. The toolbar's analysis menu is now
   a single button, shown only while some blocks need checking, that jumps to the first one.

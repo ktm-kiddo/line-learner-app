@@ -378,19 +378,6 @@ struct BlockActions: View {
         Button("Play from Here", systemImage: "play.fill") {
             engine.start(scriptID: script.id, from: block.id)
         }
-        let index = script.index(ofBlock: block.id) ?? -1
-        let act = script.acts.first { $0.isAct && $0.range.contains(index) }
-        if let scene = act?.scenes.first(where: { $0.range.contains(index) })
-            ?? (act == nil ? script.scenes.first(where: { $0.range.contains(index) }) : nil) {
-            Button("Rehearse This Scene", systemImage: "repeat") {
-                engine.start(scriptID: script.id, range: scene.range)
-            }
-        }
-        if let act {
-            Button("Rehearse This Act", systemImage: "repeat.circle") {
-                engine.start(scriptID: script.id, range: act.range)
-            }
-        }
         Divider()
         Button("Edit Text", systemImage: "pencil") { model.editingBlockID = block.id }
         Button("Copy Text", systemImage: "doc.on.doc") {
@@ -434,14 +421,6 @@ struct BlockActions: View {
                 }
             }
         }
-        Button("Merge with Previous", systemImage: "arrow.up.to.line") {
-            model.update { s in
-                guard let i = s.index(ofBlock: block.id), i > 0 else { return }
-                s.blocks[i - 1].segments = Segment.mergingAdjacentSpoken(s.blocks[i - 1].segments + s.blocks[i].segments)
-                s.blocks.remove(at: i)
-            }
-        }
-        .disabled(script.index(ofBlock: block.id) == 0)
         // Only on lines showing the analyser's "?" (it wasn't sure of the speaker or type).
         if block.confidence < ScriptParser.reviewThreshold {
             Button("Clear “Unsure” Mark", systemImage: "questionmark.circle") {
@@ -458,11 +437,12 @@ struct BlockActions: View {
             } else {
                 let clips = model.voices.requests(forBlock: block.id, in: script, readDirections: true, readHeadings: true)
                 let saved = clips.filter { model.voices.cachedURL(for: $0) != nil }
-                Button(saved.isEmpty ? "Voice Audio Not Made Yet" : "Regenerate Voice Audio", systemImage: "arrow.clockwise") {
-                    // Deleting the clip means it's rendered fresh the next time it plays (cloud voices vary each take).
-                    model.voices.deleteAudio(for: saved)
+                if !saved.isEmpty {
+                    Button("Regenerate Voice Audio", systemImage: "arrow.clockwise") {
+                        // Deleting the clip means it's rendered fresh the next time it plays (cloud voices vary each take).
+                        model.voices.deleteAudio(for: saved)
+                    }
                 }
-                .disabled(saved.isEmpty)
             }
         }
         Divider()
