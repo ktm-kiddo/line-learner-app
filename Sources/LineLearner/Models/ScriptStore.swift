@@ -77,7 +77,7 @@ final class ScriptStore {
         guard var copy = script(id) else { return }
         copy.id = UUID()
         // Fresh line IDs too, so the copy never shares rehearsal feedback or highlights with the original.
-        copy.blocks = copy.blocks.map { var b = $0; b.id = UUID(); return b }
+        copy.renewBlockIDs()
         copy.title += " copy"
         copy.createdAt = .now
         copy.updatedAt = .now

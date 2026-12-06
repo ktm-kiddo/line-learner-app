@@ -78,6 +78,7 @@ final class PhoneModel {
         nowPlaying = NowPlaying(model: self)
         if connectsToWatch {
             watch = WatchLink(model: self)
+            voices.removeClippedSpeedCopies(defaults: defaults)
             compressOldClips(defaults: defaults)
         }
         #if targetEnvironment(simulator)

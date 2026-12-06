@@ -30,7 +30,7 @@ struct ScriptScreen: View {
                             Label("Your Part", systemImage: "person.crop.circle")
                         }
                     }
-                    if script.scenes.count > 1 {
+                    if script.scenes.count > 1 || !script.orderedBookmarks.isEmpty {
                         NavigationLink(value: Route.scenes(script.id)) {
                             LabeledContent {
                                 Text("\(script.sceneCount)")
@@ -207,7 +207,20 @@ struct ScenesScreen: View {
     var body: some View {
         if let script = model.store.script(scriptID) {
             let acts = script.acts
+            let marks = script.orderedBookmarks
             List {
+                // Made on the iPhone or Mac: from the bookmark to the end of its scene.
+                if !marks.isEmpty {
+                    Section("Bookmarks") {
+                        ForEach(marks) { placed in
+                            NavigationLink(value: Route.scene(script.id, blocks: script.range(of: placed), title: placed.bookmark.name)) {
+                                Label(placed.bookmark.name, systemImage: "bookmark.fill")
+                                    .font(.headline)
+                                    .lineLimit(2)
+                            }
+                        }
+                    }
+                }
                 if acts.isEmpty {
                     ForEach(script.scenes) { row($0, title: $0.title, in: script) }
                 } else {

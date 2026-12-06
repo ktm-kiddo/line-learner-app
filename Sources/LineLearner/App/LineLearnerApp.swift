@@ -167,6 +167,18 @@ struct LineLearnerCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Button("Previous Line") { if let id = model.selectedScriptID { model.engine.previous(in: id) } }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Button("Skip to My Next Line") { if let id = model.selectedScriptID { model.engine.skipToMyNextLine(in: id) } }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(model.selectedScript?.myCharacterIDs.isEmpty != false)
+            Button("Next Bookmark") { model.goToBookmark(after: true) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option, .shift])
+                .disabled(model.selectedScript?.orderedBookmarks.isEmpty != false)
+            Button("Previous Bookmark") { model.goToBookmark(after: false) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option, .shift])
+                .disabled(model.selectedScript?.orderedBookmarks.isEmpty != false)
+            Button("Bookmark Current Line…") { model.bookmarkCurrentLine() }
+                .keyboardShortcut("d")
+                .disabled(model.engine.currentBlockID == nil || model.engine.scriptID != model.selectedScriptID)
             // While a line is open for editing, ⌘Return saves it and starts the next one instead
             // (key equivalents reach the menu even from inside the editor's text field).
             Button(model.editingBlockID == nil ? "I'm Done With My Line" : "Save and Add Next Line") {

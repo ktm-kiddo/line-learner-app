@@ -71,6 +71,8 @@ final class AppModel {
     var currentLineIsAbove: Bool?
     /// A block that briefly lights up so you can see where a jump landed.
     var flashBlockID: UUID?
+    /// The bookmark whose name is being typed (just added, or Rename…).
+    var renamingBookmark: BookmarkRename?
     /// The scene last chosen in the sidebar (used when there's no rehearsal cursor to follow).
     var chosenSceneStart: Int?
     /// Lines the actor tapped to peek at while hidden.
@@ -104,7 +106,10 @@ final class AppModel {
         restorePlace()
         Task { await voices.loadVoices(AppleSpeechProvider.providerID) }
         // Only the app itself: test runs (given a library of their own) share this Mac's cache.
-        if storeDirectory == nil { voices.compressOldClips() }
+        if storeDirectory == nil {
+            voices.removeClippedSpeedCopies()
+            voices.compressOldClips()
+        }
         mediaKeys = MediaKeys(model: self)
         localModels.onChange = { [weak self] in
             Task {
@@ -251,6 +256,30 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(1.4))
             if flashBlockID == target { flashBlockID = nil }
         }
+    }
+
+    // MARK: Bookmarks
+
+    /// Bookmarks a line under a suggested name, then asks for a better one (Cancel keeps it).
+    func addBookmark(onBlock blockID: UUID, in script: Script) {
+        var added: Bookmark?
+        update(script.id) { added = $0.addBookmark(onBlock: blockID) }
+        if let added { renamingBookmark = BookmarkRename(scriptID: script.id, bookmark: added) }
+    }
+
+    /// Bookmarks the line the rehearsal is on (Rehearse ▸ Bookmark Current Line).
+    func bookmarkCurrentLine() {
+        guard let script = selectedScript, engine.scriptID == script.id, let id = engine.currentBlockID else { return }
+        if script.bookmark(onBlock: id) == nil { addBookmark(onBlock: id, in: script) }
+    }
+
+    /// The next (or previous) bookmark from where the rehearsal is, for the menu's shortcuts.
+    func goToBookmark(after: Bool) {
+        guard let script = selectedScript else { return }
+        let marks = script.orderedBookmarks
+        let here = engine.scriptID == script.id ? engine.currentBlockID.flatMap(script.index(ofBlock:)) : nil
+        let target = after ? marks.first { $0.index > here ?? -1 } : marks.last { $0.index < here ?? Int.max }
+        if let target { goToBlock(target.bookmark.blockID, in: script) }
     }
 
     /// The scene the rehearsal cursor is in (or the one last chosen), for the sidebar highlight.
@@ -448,4 +477,11 @@ final class AppModel {
         panel.message = "Choose a script — PDF, Word, Final Draft, Fountain, text, or a photo of a page."
         return panel.runModal() == .OK ? panel.url : nil
     }
+}
+
+/// A bookmark being named, and the script it's in.
+struct BookmarkRename: Identifiable {
+    let scriptID: UUID
+    let bookmark: Bookmark
+    var id: UUID { bookmark.id }
 }

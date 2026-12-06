@@ -2,7 +2,8 @@
 import SwiftUI
 import LineLearnerCore
 
-/// The controls under the page: Listen / Perform, then speed · previous · play · next · memory.
+/// The controls under the page: Listen / Perform, then speed · previous · play · next · my next
+/// line (once you've said who you play) · memory.
 /// While it's your line, play turns into ✕ · level meter · ✓ (tap the meter, or say “Line!”, for
 /// a prompt).
 struct RehearsalBar: View {
@@ -40,6 +41,11 @@ struct RehearsalBar: View {
                     if !engine.isListening {
                         Spacer(minLength: 4)
                         RoundButton(systemImage: "forward.fill", label: "Next line", repeats: true) { engine.next(in: script.id) }
+                        // On to your next line, from a couple of lines before it so you hear your cue.
+                        if !script.myCharacterIDs.isEmpty {
+                            Spacer(minLength: 4)
+                            RoundButton(systemImage: "forward.end.fill", label: "Skip to my next line") { engine.skipToMyNextLine(in: script.id) }
+                        }
                     }
                     Spacer(minLength: 4)
                     MemoryMenu()

@@ -244,6 +244,58 @@ struct PlannerTests {
         #expect(RehearsalPlanner.runOn(after: afterCue, in: quiet).map { quiet[$0.index].blockID } == script.blocks[9].id)
     }
 
+    @Test func skippingToMyNextLineLandsOnItsCue() {
+        let roles = [Role(name: "ME"), Role(name: "A"), Role(name: "B")]
+        let me = roles[0].id, a = roles[1].id, b = roles[2].id
+        let script = Script(title: "t", characters: roles, blocks: [
+            Block(kind: .dialogue, text: "One.", characterID: a),          // 0
+            Block(kind: .dialogue, text: "Two.", characterID: b),          // 1
+            Block(kind: .dialogue, text: "Three.", characterID: a),        // 2
+            Block(kind: .dialogue, text: "Four.", characterID: b),         // 3
+            Block(kind: .direction, text: "She sits."),                    // 4
+            Block(kind: .dialogue, text: "Five.", characterID: a),         // 5
+            Block(kind: .dialogue, text: "Mine.", characterID: me),        // 6
+            Block(kind: .dialogue, text: "Six.", characterID: a),          // 7
+            Block(kind: .dialogue, text: "Mine again.", characterID: me),  // 8
+            Block(kind: .dialogue, text: "Seven.", characterID: a),        // 9
+            Block(kind: .dialogue, text: "Eight.", characterID: b),        // 10
+            Block(kind: .dialogue, text: "Nine.", characterID: a),         // 11
+            Block(kind: .dialogue, text: "Mine at last.", characterID: me), // 12
+            Block(kind: .dialogue, text: "Ten.", characterID: b),          // 13
+        ])
+        var opts = RehearsalOptions()
+        opts.myCharacters = [me]
+        // The same in Listen (my lines are read out) and Perform (they're mine to say).
+        for mode in RehearsalMode.allCases {
+            opts.mode = mode
+            let steps = RehearsalPlanner.steps(for: script, options: opts)
+            #expect(steps.count == script.blocks.count)
+            func skip(from index: Int) -> Int? {
+                RehearsalPlanner.leadIn(toMyNextLineAfter: index, in: steps) { step in
+                    script.isSpoken(by: [me], block: script.blocks[step.index])
+                }
+            }
+            // Two lines of dialogue before mine, and the direction between them.
+            #expect(skip(from: 0) == 3)
+            #expect(skip(from: 2) == 3)
+            // Already in that lead-in: on to the next of mine, whose cue is the one line since my last.
+            #expect(skip(from: 3) == 7)
+            #expect(skip(from: 5) == 7)
+            #expect(skip(from: 6) == 7)
+            // From that cue, or my line after it: the one after.
+            #expect(skip(from: 7) == 10)
+            #expect(skip(from: 8) == 10)
+            // None of mine left.
+            #expect(skip(from: 10) == nil)
+            #expect(skip(from: 12) == nil)
+        }
+        // My first line opens the script: there's no cue to land on, so it lands on the line.
+        let opening = RehearsalPlanner.steps(for: Script(title: "t", characters: roles, blocks: [
+            Block(kind: .dialogue, text: "Mine.", characterID: me),
+        ]), options: opts)
+        #expect(RehearsalPlanner.leadIn(toMyNextLineAfter: -1, in: opening) { _ in true } == 0)
+    }
+
     @Test func headingIsSpeakable() {
         #expect(RehearsalPlanner.spokenHeading("INT. KITCHEN - NIGHT") == "Interior. Kitchen. Night")
     }

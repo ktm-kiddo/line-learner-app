@@ -70,6 +70,25 @@ nonisolated extension AudioEffects {
               (try? file.read(into: buffer)) != nil else { return nil }
         return buffer
     }
+
+    /// The part of a clip that's played (`range`, or all of it), as a buffer of its own with its
+    /// ends eased (`ClipEdges`): a clip that stops while its sound is still going otherwise
+    /// ends on a click.
+    static func eased(_ buffer: AVAudioPCMBuffer, range: Range<AVAudioFramePosition>? = nil) -> AVAudioPCMBuffer? {
+        var lo = 0, hi = Int(buffer.frameLength)
+        if let range, range.count > 0, range.lowerBound >= 0, range.upperBound <= AVAudioFramePosition(hi) {
+            lo = Int(range.lowerBound)
+            hi = Int(range.upperBound)
+        }
+        guard hi > lo, let data = buffer.floatChannelData,
+              let out = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: AVAudioFrameCount(hi - lo)), let part = out.floatChannelData else { return nil }
+        out.frameLength = AVAudioFrameCount(hi - lo)
+        for channel in 0..<Int(buffer.format.channelCount) {
+            part[channel].update(from: data[channel] + lo, count: hi - lo)
+            ClipEdges.ease(UnsafeMutableBufferPointer(start: part[channel], count: hi - lo), sampleRate: buffer.format.sampleRate)
+        }
+        return out
+    }
 }
 
 // (Not on Apple Watch, which has nothing to stretch with: it plays clips as they come.)
@@ -81,20 +100,22 @@ nonisolated extension AudioEffects {
     /// source's sample rate (there's nothing above it to keep).
     @concurrent
     static func stretch(_ source: URL, to destination: URL, rate: Double) async throws {
-        // Stretched from uncompressed audio: a compressed track comes out too long (`ClipEncoding.decode`).
-        var source = source
+        let rate = min(4, max(0.25, rate))
+        // Stretched from uncompressed audio (a compressed track comes out too long: `ClipEncoding.decode`)
+        // with silence after it: the stretch stops short of the end of what it's given, which
+        // used to be the end of the last word (`ClipEdges.stretchPadding`).
         let decoded = FileManager.default.temporaryDirectory.appendingPathComponent("stretch-\(UUID().uuidString).caf")
         defer { try? FileManager.default.removeItem(at: decoded) }
-        if !ClipEncoding.isUncompressed(source), (try? ClipEncoding.decode(source, to: decoded)) != nil { source = decoded }
-        let asset = AVURLAsset(url: source)
+        let sourceFrames = try ClipEncoding.decode(source, to: decoded, padding: ClipEdges.stretchPadding)
+        let asset = AVURLAsset(url: decoded)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw CocoaError(.fileReadCorruptFile) }
         let duration = try await asset.load(.duration)
-        let sampleRate = (try? AVAudioFile(forReading: source))?.fileFormat.sampleRate ?? 48_000
+        let sampleRate = (try? AVAudioFile(forReading: decoded))?.fileFormat.sampleRate ?? 48_000
         let composition = AVMutableComposition()
         guard let scaled = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw CocoaError(.fileWriteUnknown) }
         let range = CMTimeRange(start: .zero, duration: duration)
         try scaled.insertTimeRange(range, of: track, at: .zero)
-        scaled.scaleTimeRange(range, toDuration: CMTimeMultiplyByFloat64(duration, multiplier: 1 / min(4, max(0.25, rate))))
+        scaled.scaleTimeRange(range, toDuration: CMTimeMultiplyByFloat64(duration, multiplier: 1 / rate))
 
         let reader = try AVAssetReader(asset: composition)
         let output = AVAssetReaderAudioMixOutput(audioTracks: [scaled], audioSettings: [
@@ -105,20 +126,25 @@ nonisolated extension AudioEffects {
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
         let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: true)!
+        var samples: [Float] = []
+        while let sample = output.copyNextSampleBuffer() {
+            let frames = CMSampleBufferGetNumSamples(sample)
+            guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { continue }
+            buffer.frameLength = AVAudioFrameCount(frames)
+            CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
+            if let data = buffer.floatChannelData?[0] { samples.append(contentsOf: UnsafeBufferPointer(start: data, count: frames)) }
+        }
+        guard reader.status == .completed else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+        // The clip at its new speed, through the end of its last sound, without the padding.
+        let kept = samples.withUnsafeBufferPointer { ClipEdges.stretchedLength(of: $0, sourceFrames: sourceFrames, rate: rate, sampleRate: sampleRate) }
+        guard kept > 0, let clip = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(kept)), let data = clip.floatChannelData?[0] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        clip.frameLength = AVAudioFrameCount(kept)
+        samples.withUnsafeBufferPointer { data.update(from: $0.baseAddress!, count: kept) }
         let temp = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".caf")
         defer { try? FileManager.default.removeItem(at: temp) } // gone already on success (moved)
-        do {
-            let file = try ClipEncoding.create(temp, format: format)
-            while let sample = output.copyNextSampleBuffer() {
-                let frames = CMSampleBufferGetNumSamples(sample)
-                guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { continue }
-                buffer.frameLength = AVAudioFrameCount(frames)
-                CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
-                try file.write(from: buffer)
-            }
-            try ClipEncoding.finish(file)
-        }
-        guard reader.status == .completed else { try? FileManager.default.removeItem(at: temp); throw reader.error ?? CocoaError(.fileReadUnknown) }
+        try ClipEncoding.write(clip, to: temp)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: temp, to: destination)
     }

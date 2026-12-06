@@ -14,6 +14,16 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Bookmarks.** Mark any line to jump back to it the way you jump to an act or a scene. On the
+  Mac, right-click a line (or use its ••• menu) and choose **Add Bookmark…**, or press ⌘D to
+  bookmark the line the rehearsal is on; bookmarks are listed above the scenes in the sidebar
+  and in the Scenes menu, and ⇧⌥⌘↓ / ⇧⌥⌘↑ go to the next and previous one. On iPhone and
+  iPad, touch and hold a line, or use **Bookmark the Current Line** in Scenes; bookmarks sit
+  at the top of Scenes, where ▶ rehearses from one to the end of its scene and a swipe renames
+  or removes it. The Watch lists them in Scenes too. A bookmarked line shows a small bookmark,
+  a new one is named after its line until you rename it, and bookmarks are saved in the script,
+  so they travel with it when it's sent.
+
 - **Lines said together** belong to the people saying them, not to a new character. In a
   line's editor (Mac), ⌘-click more names to have them say it in unison; a line's right-click
   menu has **Said Together With** for the same. Imported cues such as "MARY, JOHN & SUE:" are
@@ -25,6 +35,12 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   showing its progress, then opens the share menu (AirDrop, Messages, Mail). The iPhone or
   other Mac plays every line without making it again. Send Script on its own still sends just
   the script.
+
+- **Skip to my next line** (Mac, iPhone): a button on the rehearsal bar (⏭, right of the
+  line-hiding button on Mac and of next line on iPhone; → or Rehearse → Skip to My Next Line on
+  Mac) jumps ahead to your next line, starting two lines before it so you hear your cue. Press
+  it again to hop to the one after. It works in Listen and Perform, playing or paused, once
+  you've chosen who you play.
 
 ### Changed
 

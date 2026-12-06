@@ -22,6 +22,8 @@ public struct Script: Codable, Identifiable, Hashable, Sendable {
     public var narratorNote: String
     /// Raw source text, kept so the script can be re-analysed later.
     public var sourceText: String
+    /// Places the actor marked to come back to, listed beside the scenes. See `orderedBookmarks`.
+    public var bookmarks: [Bookmark] = []
 
     public init(
         id: UUID = UUID(),
@@ -108,6 +110,105 @@ public struct Script: Codable, Identifiable, Hashable, Sendable {
 
     public func lineCount(for characterID: UUID) -> Int {
         blocks.lazy.filter { $0.kind == .dialogue && $0.characterID == characterID }.count
+    }
+}
+
+// MARK: - Bookmarks
+
+/// A named place in the script the actor marked ("The fight", "Where I always dry"), to jump to
+/// the way they jump to a scene.
+public struct Bookmark: Codable, Identifiable, Hashable, Sendable {
+    public var id: UUID
+    /// The line it sits on. A bookmark whose line is gone isn't listed (see `orderedBookmarks`).
+    public var blockID: UUID
+    public var name: String
+
+    public init(id: UUID = UUID(), blockID: UUID, name: String) {
+        self.id = id
+        self.blockID = blockID
+        self.name = name
+    }
+}
+
+/// A bookmark and where it is in the script.
+public struct PlacedBookmark: Hashable, Sendable, Identifiable {
+    public var bookmark: Bookmark
+    /// Its line's position in `Script.blocks`.
+    public var index: Int
+    public var id: UUID { bookmark.id }
+}
+
+extension Script {
+    /// The bookmarks in script order. One whose line was deleted is left out (and comes back if
+    /// the deletion is undone).
+    public var orderedBookmarks: [PlacedBookmark] {
+        guard !bookmarks.isEmpty else { return [] }
+        return bookmarks.compactMap { mark in index(ofBlock: mark.blockID).map { PlacedBookmark(bookmark: mark, index: $0) } }
+            .sorted { $0.index < $1.index }
+    }
+
+    public func bookmark(onBlock id: UUID) -> Bookmark? {
+        bookmarks.first { $0.blockID == id }
+    }
+
+    /// Bookmarks a line (one bookmark per line: a second one renames the first). An empty name
+    /// becomes `suggestedBookmarkName`.
+    @discardableResult
+    public mutating func addBookmark(onBlock blockID: UUID, name: String = "") -> Bookmark? {
+        guard index(ofBlock: blockID) != nil else { return nil }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? suggestedBookmarkName(forBlock: blockID) : trimmed
+        if let i = bookmarks.firstIndex(where: { $0.blockID == blockID }) {
+            bookmarks[i].name = name
+            return bookmarks[i]
+        }
+        let mark = Bookmark(blockID: blockID, name: name)
+        bookmarks.append(mark)
+        return mark
+    }
+
+    public mutating func renameBookmark(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let i = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        bookmarks[i].name = name
+    }
+
+    public mutating func removeBookmark(_ id: UUID) {
+        bookmarks.removeAll { $0.id == id }
+    }
+
+    /// A name for a bookmark nobody named: the heading it's on, or who speaks and how the line
+    /// starts ("Kid: I didn't touch it, I…").
+    public func suggestedBookmarkName(forBlock blockID: UUID) -> String {
+        guard let block = blocks.first(where: { $0.id == blockID }) else { return "Bookmark" }
+        let words = (block.kind == .dialogue ? block.spokenText : block.plainText).split(whereSeparator: \.isWhitespace)
+        var start = words.prefix(6).joined(separator: " ")
+        if words.count > 6 { start = start.trimmingCharacters(in: CharacterSet(charactersIn: ",;:.-–— ")) + "…" }
+        if block.kind == .sceneHeading { return start.isEmpty ? "Bookmark" : NameCase.display(start) }
+        guard block.kind == .dialogue, let who = character(block.characterID) else { return start.isEmpty ? "Bookmark" : start }
+        let name = NameCase.display(who.name)
+        return start.isEmpty ? name : "\(name): \(start)"
+    }
+
+    /// What a bookmark covers when it's rehearsed on its own: from its line to the end of its scene.
+    public func range(of placed: PlacedBookmark) -> Range<Int> {
+        let end = scenes.first { $0.range.contains(placed.index) }?.range.upperBound ?? blocks.count
+        return placed.index..<end
+    }
+
+    /// Gives every line a new id (a duplicate must not share rehearsal state with the original),
+    /// keeping the bookmarks on their lines.
+    public mutating func renewBlockIDs() {
+        var renamed: [UUID: UUID] = [:]
+        for i in blocks.indices {
+            let id = UUID()
+            renamed[blocks[i].id] = id
+            blocks[i].id = id
+        }
+        bookmarks = bookmarks.compactMap { mark in
+            guard let id = renamed[mark.blockID] else { return nil }
+            return Bookmark(blockID: id, name: mark.name)
+        }
     }
 }
 
@@ -385,6 +486,7 @@ extension Script {
         narrator = try? c.decodeIfPresent(VoiceSelection.self, forKey: .narrator)
         narratorNote = try c.decodeIfPresent(String.self, forKey: .narratorNote) ?? ""
         sourceText = try c.decodeIfPresent(String.self, forKey: .sourceText) ?? ""
+        bookmarks = (try? c.decodeIfPresent([Bookmark].self, forKey: .bookmarks)) ?? []
     }
 }
 

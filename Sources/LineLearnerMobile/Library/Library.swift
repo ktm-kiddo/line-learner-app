@@ -215,6 +215,8 @@ final class Library {
             let ids = Set(script.characters.map(\.id))
             let mine = existing.myCharacterIDs.intersection(ids)
             if !mine.isEmpty || script.myCharacterIDs.isEmpty { script.myCharacterIDs = mine }
+            // And the bookmarks made here, when the copy coming in has none of its own.
+            if script.bookmarks.isEmpty { script.bookmarks = existing.bookmarks }
         }
         script.updatedAt = .now
         pendingSaves[script.id]?.cancel()

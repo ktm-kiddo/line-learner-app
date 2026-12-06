@@ -4,15 +4,22 @@ import LineLearnerCore
 
 // MARK: - Scenes
 
-/// The play's acts and scenes. Tap one to go there; ▶ rehearses just that scene.
+/// The play's acts and scenes, under the places you bookmarked. Tap one to go there; ▶ rehearses
+/// just that scene (or, for a bookmark, from there to the end of its scene).
 struct ScenesSheet: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// As it was when the sheet opened; `current` has the bookmarks changed since.
     let script: Script
+    @State private var renaming: Bookmark?
+    @State private var newName = ""
+
+    private var current: Script { model.library.script(script.id) ?? script }
 
     var body: some View {
         NavigationStack {
             List {
+                bookmarks
                 let acts = script.acts
                 if acts.isEmpty {
                     ForEach(script.scenes) { scene in row(scene, title: scene.title) }
@@ -35,9 +42,91 @@ struct ScenesSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .alert("Rename Bookmark", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Name", text: $newName)
+                Button("Save") {
+                    if let id = renaming?.id { model.library.update(script.id) { $0.renameBookmark(id, to: newName) } }
+                    renaming = nil
+                }
+                Button("Cancel", role: .cancel) { renaming = nil }
+            }
         }
         .balancedSideInsets()
         .presentationDetents([.medium, .large])
+    }
+
+    /// Your bookmarks, and a button that bookmarks the line the rehearsal is on.
+    @ViewBuilder private var bookmarks: some View {
+        let script = current
+        let engine = model.engine
+        let marks = script.orderedBookmarks
+        let here = engine.scriptID == script.id ? engine.currentBlockID : nil
+        Section {
+            ForEach(marks) { placed in
+                let mark = placed.bookmark
+                HStack(spacing: 12) {
+                    Button {
+                        engine.jump(to: mark.blockID, in: script.id)
+                        dismiss()
+                    } label: {
+                        Label {
+                            Text(mark.name)
+                                .font(.body.weight(here == mark.blockID ? .semibold : .regular))
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                        } icon: {
+                            Image(systemName: "bookmark.fill").foregroundStyle(.tint)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        engine.start(scriptID: script.id, from: mark.blockID, range: script.range(of: placed))
+                        dismiss()
+                    } label: {
+                        Image(systemName: "play.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.go)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Rehearse from \(mark.name) to the end of its scene")
+                }
+                .swipeActions {
+                    Button("Remove", systemImage: "trash", role: .destructive) {
+                        model.library.update(script.id) { $0.removeBookmark(mark.id) }
+                    }
+                    Button("Rename", systemImage: "pencil") {
+                        newName = mark.name
+                        renaming = mark
+                    }
+                }
+                .contextMenu {
+                    Button("Rename…", systemImage: "pencil") {
+                        newName = mark.name
+                        renaming = mark
+                    }
+                    Button("Remove Bookmark", systemImage: "bookmark.slash", role: .destructive) {
+                        model.library.update(script.id) { $0.removeBookmark(mark.id) }
+                    }
+                }
+            }
+            if let here, script.bookmark(onBlock: here) == nil {
+                Button("Bookmark the Current Line", systemImage: "bookmark") {
+                    var added: Bookmark?
+                    model.library.update(script.id) { added = $0.addBookmark(onBlock: here) }
+                    // Straight to its name, which starts as the line's own words.
+                    if let added {
+                        newName = added.name
+                        renaming = added
+                    }
+                }
+            }
+        } header: {
+            if !marks.isEmpty { Text("Bookmarks") }
+        } footer: {
+            if marks.isEmpty { Text("Bookmark a line to jump back to it from here. Touch and hold any line in the script to bookmark it.") }
+        }
     }
 
     private func row(_ scene: SceneRange, title: String) -> some View {

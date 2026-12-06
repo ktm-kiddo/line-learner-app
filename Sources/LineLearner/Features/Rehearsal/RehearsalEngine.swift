@@ -215,17 +215,38 @@ final class RehearsalEngine {
     }
 
     private func move(by delta: Int, in scriptID: UUID) {
-        // Nothing planned yet (just opened, or edited): plan from the cursor first.
+        guard planned(for: scriptID) else { return }
+        land(on: stepIndex + delta, in: scriptID)
+    }
+
+    /// Skips ahead to your next line, landing a couple of lines before it so you hear your cue
+    /// (see `RehearsalPlanner.leadIn`). Keeps playing if a run was in progress.
+    func skipToMyNextLine(in scriptID: UUID) {
+        guard planned(for: scriptID), let script = store.script(scriptID) else { return }
+        let mine = Set(script.blocks.filter { script.isSpoken(by: script.myCharacterIDs, block: $0) }.map(\.id))
+        guard let target = RehearsalPlanner.leadIn(toMyNextLineAfter: stepIndex, in: steps, isMine: { mine.contains($0.blockID) }) else {
+            errorMessage = mine.isEmpty ? "Choose the character you're playing first." : "No more of your lines from here."
+            return
+        }
+        land(on: target, in: scriptID)
+    }
+
+    /// Nothing planned yet (just opened, or edited): plans from the cursor first.
+    private func planned(for scriptID: UUID) -> Bool {
         switchScript(to: scriptID)
         if steps.isEmpty || self.scriptID != scriptID {
             let wasActive = isActive
-            guard prepare(scriptID: scriptID, from: self.scriptID == scriptID ? currentBlockID : nil, range: runRange) else { return }
+            guard prepare(scriptID: scriptID, from: self.scriptID == scriptID ? currentBlockID : nil, range: runRange) else { return false }
             if wasActive { launch() }
         }
-        guard !steps.isEmpty else { return }
+        return !steps.isEmpty
+    }
+
+    /// Moves the cursor to a step of the plan; keeps playing if a run was in progress.
+    private func land(on index: Int, in scriptID: UUID) {
         let wasActive = isActive
         pause()
-        stepIndex = max(0, min(steps.count - 1, stepIndex + delta))
+        stepIndex = max(0, min(steps.count - 1, index))
         currentBlockID = steps[stepIndex].blockID
         progress = (stepIndex, steps.count)
         if let script = store.script(scriptID) { forgetResults(from: currentBlockID, in: script) }

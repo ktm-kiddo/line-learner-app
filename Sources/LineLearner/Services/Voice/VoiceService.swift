@@ -300,6 +300,16 @@ final class VoiceService {
         }
     }
 
+    /// Sped-up copies made before the stretch was given room to finish the last word
+    /// (`ClipEdges.stretchPadding`) stop mid-sound, on a click. They're removed, once; each is
+    /// made again, whole, the next time its line is played.
+    func removeClippedSpeedCopies() {
+        let done = "speedCopiesKeepTheirEnds"
+        guard !UserDefaults.standard.bool(forKey: done) else { return }
+        try? FileManager.default.removeItem(at: speedDirectory)
+        UserDefaults.standard.set(true, forKey: done)
+    }
+
     func clearCache() {
         try? FileManager.default.removeItem(at: speedDirectory)
         try? FileManager.default.removeItem(at: cacheDirectory)

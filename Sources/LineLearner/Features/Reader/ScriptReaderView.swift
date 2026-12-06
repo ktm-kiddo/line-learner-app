@@ -276,14 +276,23 @@ struct BlockRow: View {
             .padding(.vertical, 2)
             .contentShape(Rectangle())
             .overlay(alignment: .topTrailing) {
-                if model.voices.hasRecording(forBlock: block) {
-                    Image(systemName: "mic.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, block.kind == .dialogue ? 12 : 8).padding(.trailing, 10)
-                        .help("Plays your recording")
-                        .accessibilityLabel("Recorded")
+                HStack(spacing: 6) {
+                    // (A script has a handful of bookmarks at most: not a scan of its lines.)
+                    if let mark = script.bookmark(onBlock: block.id) {
+                        Image(systemName: "bookmark.fill")
+                            .foregroundStyle(.tint)
+                            .help("Bookmark: \(mark.name)")
+                            .accessibilityLabel("Bookmark: \(mark.name)")
+                    }
+                    if model.voices.hasRecording(forBlock: block) {
+                        Image(systemName: "mic.fill")
+                            .foregroundStyle(.secondary)
+                            .help("Plays your recording")
+                            .accessibilityLabel("Recorded")
+                    }
                 }
+                .font(.caption)
+                .padding(.top, block.kind == .dialogue ? 12 : block.kind == .sceneHeading ? 34 : 8).padding(.trailing, 10)
             }
             .overlay(alignment: .topLeading) {
                 if hovering || menuHovering || lingering || model.editingBlockID == block.id {
@@ -378,6 +387,12 @@ struct BlockActions: View {
         let engine = model.engine
         Button("Play from Here", systemImage: "play.fill") {
             engine.start(scriptID: script.id, from: block.id)
+        }
+        if let mark = script.bookmark(onBlock: block.id) {
+            Button("Rename Bookmark…", systemImage: "bookmark") { model.renamingBookmark = BookmarkRename(scriptID: script.id, bookmark: mark) }
+            Button("Remove Bookmark", systemImage: "bookmark.slash") { model.update(script.id) { $0.removeBookmark(mark.id) } }
+        } else {
+            Button("Add Bookmark…", systemImage: "bookmark") { model.addBookmark(onBlock: block.id, in: script) }
         }
         Divider()
         Button("Edit Text", systemImage: "pencil") { model.editingBlockID = block.id }

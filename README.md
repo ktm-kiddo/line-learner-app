@@ -20,6 +20,7 @@ cloud voices from ElevenLabs, Google and others.
 | **Understands layouts** | Screenplay (`KID` / `(whispering)` / line), stage play (`HAMLET: …`, `HAMLET. …`), Fountain, cast lists, page numbers, `(CONT'D)`, ensemble cues (`ALL`, `KID & PARENT`). Every block gets a confidence score; doubtful ones are flagged. |
 | **Page markers** | Scripts remember where the original's pages began, so "from the top of page 12" is easy to find: a faint rule with the page number marks each page. PDFs and photos are marked as they're imported, using the numbers printed on the pages when they're there (so a cover and cast list don't throw the count off); the AI formatting prompt keeps the markers as `=== Page 12 ===` lines. |
 | **Acts & scenes** | Plays in acts show each act with its scenes inside it (`ACT ONE` → `SCENE 1`, or `ACT I, SCENE 2`), plus any prologue or epilogue. Jump to, or export, a whole act or a single scene. |
+| **Bookmarks** | Mark any line (right-click on the Mac, touch and hold on iPhone) and name it; bookmarks are listed with the scenes on Mac, iPhone and Watch, to jump to or rehearse from. |
 | **Find, add and fix lines** | ⌘F finds a line by its words (or a character's name) and jumps there. Right-click any line to edit it, change its speaker or type, add a line above or below it, or record it. |
 | **Record your own voice** | Record any line (or step through a character's lines: *Record Lines…*, ⌘⇧R) to play instead of the AI voice. Takes behave like any other audio — speed, trimming, levelling, exports, Prepare Audio and shared packages — and are kept apart from the cache, so clearing audio never deletes them. |
 | **Tidy a script with any AI** | *Add a Script → Copy AI Prompt* copies a prompt for ChatGPT, Claude or Gemini that lays any script out in the format Greenroom reads best (tested: it parses with nothing left to review). |
@@ -38,6 +39,7 @@ cloud voices from ElevenLabs, Google and others.
 | Esc | Skip line / pause |
 | H | Prompt me |
 | ↑ / ↓ | Previous / next line |
+| → | Skip to my next line (starts a couple of lines before it) |
 | ⌘1 / ⌘2 | Listen / Perform |
 | ⌘K | Cue drill |
 | ⌘I | Show / hide cast |

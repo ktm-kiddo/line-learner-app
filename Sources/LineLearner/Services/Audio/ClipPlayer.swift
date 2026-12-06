@@ -67,7 +67,9 @@ final class ClipPlayer {
                     let node = AVAudioPlayerNode()
                     let pitch = AVAudioUnitTimePitch()
                     let level = AVAudioUnitEQ(numberOfBands: 0)
-                    let info = analyse(urls[i])
+                    // Decoded here and played from memory, so its ends can be eased (see `AudioEffects.eased`).
+                    let clip = AudioEffects.read(urls[i])
+                    let info = clip.flatMap { analyse(urls[i], clip: $0) }
                     if levelVoices, let info { level.globalGain = 20 * log10(info.gain) }
                     let clipRate = i < clipRates.count ? clipRates[i] : 1
                     pitch.rate = Float(min(4, max(0.25, rate * clipRate)))
@@ -82,10 +84,8 @@ final class ClipPlayer {
                     // Ensemble voices slightly quieter each so the sum isn't harsh.
                     node.volume = files.count > 1 ? 0.75 : 1
                     let completion = Self.makeCompletion { [weak self] in self?.clipFinished(token) }
-                    if trimSilence, let speech = info?.speech, speech.count > 0, speech.count < file.length,
-                       speech.lowerBound >= 0, speech.upperBound <= file.length {
-                        node.scheduleSegment(file, startingFrame: speech.lowerBound, frameCount: AVAudioFrameCount(speech.count), at: nil,
-                                             completionCallbackType: .dataPlayedBack, completionHandler: completion)
+                    if let clip, let part = AudioEffects.eased(clip, range: trimSilence ? info?.speech : nil) {
+                        node.scheduleBuffer(part, at: nil, options: [], completionCallbackType: .dataPlayedBack, completionHandler: completion)
                     } else {
                         node.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack, completionHandler: completion)
                     }
@@ -119,12 +119,12 @@ final class ClipPlayer {
 
     /// Keyed by path *and* the file's size and date, so a re-recorded take at the same path is
     /// measured afresh instead of being trimmed with the old take's timings.
-    private func analyse(_ url: URL) -> (gain: Float, speech: Range<AVAudioFramePosition>)? {
+    private func analyse(_ url: URL, clip: AVAudioPCMBuffer) -> (gain: Float, speech: Range<AVAudioFramePosition>) {
         let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         let key = "\(url.path)|\(values?.fileSize ?? 0)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
         if let known = analysis[key] { return known }
-        let info = AudioEffects.analyse(url)
-        if let info { analysis[key] = info }
+        let info = (AudioEffects.levelingGain(for: clip), AudioEffects.speechBounds(for: clip))
+        analysis[key] = info
         return info
     }
 

@@ -87,6 +87,8 @@ final class WatchAudioMaker {
               let out = mono.floatChannelData?[0] else { throw CocoaError(.fileWriteUnknown) }
         for i in 0..<speech.count { out[i] = max(-1, min(1, samples[Int(speech.lowerBound) + i] * gain)) }
         mono.frameLength = AVAudioFrameCount(speech.count)
+        // The watch plays the file as it is: the ends are eased here, so it never stops on a click.
+        ClipEdges.ease(UnsafeMutableBufferPointer(start: out, count: speech.count), sampleRate: rate)
         // Plenty for a voice: about what a phone call sounds like at its best.
         let file = try AVAudioFile(forWriting: destination, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,

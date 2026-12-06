@@ -79,6 +79,8 @@ struct ScriptView: View {
                                 .id(block.id)
                                 .contentShape(Rectangle())
                                 .onTapGesture { tap(block, in: script) }
+                                // Touch and hold a line to bookmark it.
+                                .contextMenu { BookmarkActions(script: script, block: block) }
                         }
                     }
                     .scrollTargetLayout()
@@ -208,6 +210,34 @@ private struct LineRow: View {
         VStack(alignment: .leading, spacing: 0) {
             if let page = block.page { PageBreakMark(page: page) }
             BlockView(block: block, role: script.character(block.characterID), context: context)
+                .overlay(alignment: .topTrailing) {
+                    // (A script has a handful of bookmarks at most: not a scan of its lines.)
+                    if let mark = script.bookmark(onBlock: block.id) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.caption)
+                            .foregroundStyle(.tint)
+                            .padding(.top, block.kind == .sceneHeading ? 26 : 6)
+                            .padding(.trailing, 6)
+                            .accessibilityLabel("Bookmark: \(mark.name)")
+                    }
+                }
+        }
+    }
+}
+
+/// A line's touch-and-hold menu: play from it, bookmark it.
+private struct BookmarkActions: View {
+    @Environment(PhoneModel.self) private var model
+    let script: Script
+    let block: Block
+
+    var body: some View {
+        Button("Play from Here", systemImage: "play.fill") { model.engine.start(scriptID: script.id, from: block.id) }
+        if let mark = script.bookmark(onBlock: block.id) {
+            Button("Remove Bookmark", systemImage: "bookmark.slash") { model.library.update(script.id) { $0.removeBookmark(mark.id) } }
+        } else {
+            // Named after the line; rename it in Scenes.
+            Button("Add Bookmark", systemImage: "bookmark") { model.library.update(script.id) { $0.addBookmark(onBlock: block.id) } }
         }
     }
 }

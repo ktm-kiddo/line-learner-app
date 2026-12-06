@@ -50,6 +50,14 @@ struct RehearsalBar: View {
             SpeedMenu()
             CenterControl(script: script)
             MemoryMenu()
+            CircleButton(systemImage: "forward.end.fill", help: script.myCharacterIDs.isEmpty
+                         ? "Choose who you're playing to skip to your lines"
+                         : "Skip to my next line, starting a couple of lines before it (→)") {
+                engine.skipToMyNextLine(in: script.id)
+            }
+            .disabled(script.myCharacterIDs.isEmpty)
+            .opacity(script.myCharacterIDs.isEmpty ? 0.4 : 1)
+            .accessibilityLabel("Skip to my next line")
             OptionsButton()
         }
         .padding(.horizontal, 22)

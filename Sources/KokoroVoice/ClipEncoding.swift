@@ -68,10 +68,13 @@ public enum ClipEncoding {
         try FileManager.default.moveItem(at: temp, to: destination)
     }
 
-    /// Decodes a clip to an uncompressed CAF. For time-stretching: a composition that scales a
+    /// Decodes a clip to an uncompressed CAF, with `padding` seconds of silence after it, and
+    /// returns the clip's own length in frames. For time-stretching: a composition that scales a
     /// compressed track comes out about 2,000 frames too long (the encoder's priming, scaled
-    /// with it), where the same audio uncompressed comes out exact.
-    public static func decode(_ source: URL, to destination: URL) throws {
+    /// with it), where the same audio uncompressed comes out exact; and the stretch needs
+    /// something after the clip to stop short in (`ClipEdges.stretchPadding`).
+    @discardableResult
+    public static func decode(_ source: URL, to destination: URL, padding: Double = 0) throws -> Int {
         let input = try AVAudioFile(forReading: source)
         let format = input.processingFormat
         let output = try AVAudioFile(forWriting: destination, settings: format.settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
@@ -82,7 +85,13 @@ public enum ClipEncoding {
             guard buffer.frameLength > 0 else { break }
             try output.write(from: buffer)
         }
+        let silence = AVAudioFrameCount(max(0, padding) * format.sampleRate)
+        if silence > 0, let quiet = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: silence) {
+            quiet.frameLength = silence // a new buffer is zeroed
+            try output.write(from: quiet)
+        }
         output.close()
+        return Int(input.length)
     }
 
     /// Re-encodes an uncompressed CAF clip in place. Anyone already playing it keeps the old copy

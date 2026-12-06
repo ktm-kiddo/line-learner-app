@@ -27,6 +27,8 @@ struct RootView: View {
                 WelcomeView().frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // On the whole window, so it shows with the sidebar hidden too.
+        .bookmarkNaming()
         .sheet(isPresented: $model.showImport, onDismiss: { importURL = nil }) {
             // Opening another file while the sheet is up starts over with that file.
             ImportView(initialURL: importURL).id(importURL)
@@ -84,8 +86,9 @@ private struct Sidebar: View {
                         }
                 }
             }
-            if let script = model.selectedScript, script.scenes.count > 1 {
-                SceneOutline(script: script)
+            if let script = model.selectedScript {
+                BookmarkOutline(script: script)
+                if script.scenes.count > 1 { SceneOutline(script: script) }
             }
         }
         .listStyle(.sidebar)
@@ -175,6 +178,68 @@ private struct Poster: View {
         .frame(width: 34, height: 42)
         .accessibilityHidden(true)
     }
+}
+
+/// The sidebar's list of the places you bookmarked, above the scenes and jumped to the same way.
+/// Right-click a line (or its ••• menu) to add one.
+struct BookmarkOutline: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+
+    var body: some View {
+        let marks = script.orderedBookmarks
+        if !marks.isEmpty {
+            Section("Bookmarks") {
+                let here = model.engine.scriptID == script.id ? model.engine.currentBlockID : nil
+                ForEach(marks) { placed in
+                    let mark = placed.bookmark
+                    Button { model.goToBlock(mark.blockID, in: script) } label: {
+                        Label {
+                            Text(mark.name).font(.callout).lineLimit(1)
+                        } icon: {
+                            Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(.tint)
+                        }
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SceneRowStyle(isActive: here == mark.blockID))
+                    .help("Go to “\(mark.name)” — ▶ plays from here")
+                    .contextMenu {
+                        Button("Play from Here", systemImage: "play.fill") { model.engine.start(scriptID: script.id, from: mark.blockID) }
+                        Button("Rename…", systemImage: "pencil") { model.renamingBookmark = BookmarkRename(scriptID: script.id, bookmark: mark) }
+                        Divider()
+                        Button("Remove Bookmark", systemImage: "bookmark.slash", role: .destructive) {
+                            model.update(script.id) { $0.removeBookmark(mark.id) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The little sheet that names a bookmark: shown when one is added, and for Rename….
+private struct BookmarkNaming: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        @Bindable var model = model
+        content
+            .alert("Name This Bookmark", isPresented: $model.renamingBookmark.isPresent(), presenting: model.renamingBookmark) { naming in
+                TextField("Name", text: $name)
+                Button("Save") { model.update(naming.scriptID) { $0.renameBookmark(naming.bookmark.id, to: name) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("It's listed in the sidebar and the Scenes menu, to jump back to.")
+            }
+            .onChange(of: model.renamingBookmark?.id) { _, _ in name = model.renamingBookmark?.bookmark.name ?? "" }
+    }
+}
+
+extension View {
+    func bookmarkNaming() -> some View { modifier(BookmarkNaming()) }
 }
 
 /// The sidebar's outline of the selected script: its scenes, or its acts with their scenes.
@@ -368,6 +433,11 @@ struct ScriptWorkspace: View {
         .onKeyPress(characters: ["h"]) { _ in guard !isTyping else { return .ignored }; model.engine.requestHint(); return .handled }
         .onKeyPress(.downArrow) { guard !isTyping else { return .ignored }; model.engine.next(in: script.id); return .handled }
         .onKeyPress(.upArrow) { guard !isTyping else { return .ignored }; model.engine.previous(in: script.id); return .handled }
+        .onKeyPress(.rightArrow) {
+            guard !isTyping, !script.myCharacterIDs.isEmpty else { return .ignored }
+            model.engine.skipToMyNextLine(in: script.id)
+            return .handled
+        }
         .navigationTitle(script.title)
         .navigationSubtitle(model.engine.mode == .perform ? "Perform" : "Listen")
         .sheet(item: $model.recordingSession) { session in
@@ -377,6 +447,14 @@ struct ScriptWorkspace: View {
             ToolbarItem(placement: .navigation) {
                 Menu {
                     let acts = script.acts
+                    let marks = script.orderedBookmarks
+                    if !marks.isEmpty {
+                        Section("Bookmarks") {
+                            ForEach(marks) { placed in
+                                Button(placed.bookmark.name, systemImage: "bookmark") { model.goToBlock(placed.bookmark.blockID, in: script) }
+                            }
+                        }
+                    }
                     if acts.isEmpty {
                         ForEach(script.scenes) { scene in
                             Button(SceneRow.title(scene)) { model.goToScene(scene, in: script) }
@@ -398,7 +476,7 @@ struct ScriptWorkspace: View {
                 } label: {
                     Label("Scenes", systemImage: "list.bullet.rectangle")
                 }
-                .help("Jump to a scene")
+                .help("Jump to a scene or a bookmark")
             }
             ToolbarItemGroup {
                 Button { model.showFind.toggle() } label: {

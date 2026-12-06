@@ -358,6 +358,18 @@ final class Voices {
         }
     }
 
+    /// Sped-up copies made before the stretch was given room to finish the last word
+    /// (`ClipEdges.stretchPadding`) stop mid-sound, on a click. They're removed, once; each is
+    /// made again, whole, the next time its line is played.
+    func removeClippedSpeedCopies(defaults: UserDefaults) {
+        let done = "speedCopiesKeepTheirEnds"
+        guard !defaults.bool(forKey: done) else { return }
+        speedCopies = nil
+        try? FileManager.default.removeItem(at: speedDirectory)
+        try? FileManager.default.createDirectory(at: speedDirectory, withIntermediateDirectories: true)
+        defaults.set(true, forKey: done)
+    }
+
     /// Clears what was rendered here and sped-up copies (audio that came with scripts stays).
     func clearCache() {
         speedCopies = nil

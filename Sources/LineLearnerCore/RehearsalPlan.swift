@@ -138,6 +138,27 @@ public enum RehearsalPlanner {
         return nil
     }
 
+    /// "Skip to my next line": the step to carry on from, a couple of lines before the actor's next
+    /// line so they hear their cue. The lead-in is the `cueLines` lines of dialogue before theirs
+    /// (with any directions and pauses in between), and never reaches back into a line of their own.
+    ///
+    /// It always moves forward: a line whose lead-in has already begun (the cursor is in it, or on
+    /// the line itself) is passed over for the one after, so pressing again hops from one of the
+    /// actor's lines to the next. nil when none of their lines are left.
+    public static func leadIn(toMyNextLineAfter index: Int, in steps: [RehearsalStep], cueLines: Int = 2,
+                              isMine: (RehearsalStep) -> Bool) -> Int? {
+        for mine in steps.indices where mine > index && isMine(steps[mine]) {
+            var start = mine
+            var cues = 0
+            while cues < cueLines, start > 0, !isMine(steps[start - 1]) {
+                start -= 1
+                if case .speak(.character, _, _) = steps[start].action { cues += 1 }
+            }
+            if start > index { return start }
+        }
+        return nil
+    }
+
     static func trimCue(_ text: String, lastWords: Int) -> String {
         guard lastWords > 0 else { return text }
         let words = text.split(whereSeparator: \.isWhitespace)

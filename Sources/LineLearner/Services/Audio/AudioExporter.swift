@@ -347,7 +347,9 @@ enum AudioExporter {
         let inFrames = AVAudioFrameCount(input.length)
         guard inFrames > 0, var inBuffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: inFrames) else { return nil }
         try input.read(into: inBuffer)
-        if trim { inBuffer = trimmed(inBuffer) }
+        // Just the speech when trimming, and either way with its ends eased: a clip that stops
+        // mid-sound would click going into the gap after it.
+        inBuffer = AudioEffects.eased(inBuffer, range: trim ? AudioEffects.speechBounds(for: inBuffer) : nil) ?? inBuffer
         if level, let data = inBuffer.floatChannelData {
             let gain = AudioEffects.levelingGain(for: inBuffer)
             for c in 0..<Int(inBuffer.format.channelCount) { for i in 0..<Int(inBuffer.frameLength) { data[c][i] *= gain } }
@@ -377,18 +379,6 @@ enum AudioExporter {
         }
         return samples
     }
-}
-
-/// A copy of the buffer holding just the speech (see `AudioEffects.speechBounds`).
-private nonisolated func trimmed(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer {
-    let speech = AudioEffects.speechBounds(for: buffer)
-    guard speech.count < Int(buffer.frameLength), let data = buffer.floatChannelData,
-          let out = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: AVAudioFrameCount(speech.count)), let dest = out.floatChannelData else { return buffer }
-    out.frameLength = AVAudioFrameCount(speech.count)
-    for c in 0..<Int(buffer.format.channelCount) {
-        memcpy(dest[c], data[c] + Int(speech.lowerBound), speech.count * MemoryLayout<Float>.size)
-    }
-    return out
 }
 
 /// Hands a single buffer to `AVAudioConverter`, then signals end of stream.
