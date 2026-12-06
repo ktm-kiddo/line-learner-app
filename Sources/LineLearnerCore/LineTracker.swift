@@ -182,7 +182,10 @@ public struct LineEnding: Sendable {
         let result = now.result
         if result.reachedEnd { return now.runsOn || pause > Self.endPause ? .done : .listen }
 
-        let spoke = now.heardSpeech || result.heardCount > 0
+        // Only words count as having started. A sound with no words in it (the "your turn" chime,
+        // a cough, the room) isn't the actor speaking: counted as that, the silence after it ended
+        // the line unsaid.
+        let spoke = result.heardCount > 0
         let quiet = spoke ? pause : now.elapsed
         if spoke {
             let count = result.words.count

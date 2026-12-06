@@ -5,8 +5,12 @@
 # LL_APP_STORE=1 ./scripts/bundle.sh builds the Mac App Store variant instead, beside the
 # everyday copy rather than over it: build/AppStore/Greenroom.app, without private API and signed
 # with the App Sandbox entitlements (scripts/assets/AppStore.entitlements). It's signed ad hoc,
-# which runs on this Mac for trying the sandbox; set LL_SIGN_IDENTITY to a certificate's name
-# ("Apple Distribution: …") to sign it for upload. Sandboxed, it keeps its library, voices and
+# which runs on this Mac for trying the sandbox. For upload (a paid Apple Developer account), set
+#   LL_SIGN_IDENTITY          the app certificate's name ("Apple Distribution: …")
+#   LL_PROVISIONING_PROFILE   the Mac App Store profile for org.linelearner.LineLearner (a file)
+#   LL_INSTALLER_IDENTITY     the installer certificate's name ("3rd Party Mac Developer Installer: …")
+# and it also writes build/AppStore/Greenroom-<version>-<build>.pkg, to send with Transporter.
+# Sandboxed, it keeps its library, voices and
 # settings in a container of its own under ~/Library/Containers (shown as "Greenroom" in
 # Finder), so it starts empty and leaves the everyday copy's data alone.
 set -e
@@ -31,6 +35,7 @@ cp scripts/assets/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcp
 # CFBundleShortVersionString is the version people see; CFBundleVersion must be numeric (it's
 # compared by macOS), so it's the commit count when this is a git checkout.
 VERSION="0.1.0"
+BUNDLE_ID="org.linelearner.LineLearner"
 BUILD=$(git rev-list --count HEAD 2>/dev/null || echo "1")
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,7 +44,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Greenroom</string>
   <key>CFBundleDisplayName</key><string>Greenroom</string>
-  <key>CFBundleIdentifier</key><string>org.linelearner.LineLearner</string>
+  <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
   <key>CFBundleExecutable</key><string>LineLearner</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
@@ -107,10 +112,36 @@ PLIST
 
 if [[ "$LL_APP_STORE" == "1" ]]; then
   IDENTITY=${LL_SIGN_IDENTITY:--}
+  ENTITLEMENTS=scripts/assets/AppStore.entitlements
+  # For upload: the provisioning profile goes inside the app, and the app's identifier and team
+  # (which TestFlight and the store look for in the signature) are taken from it.
+  if [[ -n "$LL_PROVISIONING_PROFILE" ]]; then
+    cp "$LL_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
+    PROFILE="$OUT/profile.plist"
+    security cms -D -i "$LL_PROVISIONING_PROFILE" > "$PROFILE" 2>/dev/null
+    read_profile() { /usr/libexec/PlistBuddy -c "Print :Entitlements:$1" "$PROFILE" 2>/dev/null }
+    APP_ID=$(read_profile com.apple.application-identifier || read_profile application-identifier)
+    TEAM_ID=$(read_profile com.apple.developer.team-identifier)
+    if [[ "$APP_ID" != *".$BUNDLE_ID" ]]; then
+      echo "That provisioning profile is for ${APP_ID:-another app}, not $BUNDLE_ID." >&2; exit 1
+    fi
+    ENTITLEMENTS="$OUT/signing.entitlements"
+    cp scripts/assets/AppStore.entitlements "$ENTITLEMENTS"
+    /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $APP_ID" \
+                            -c "Add :com.apple.developer.team-identifier string $TEAM_ID" "$ENTITLEMENTS"
+    rm -f "$PROFILE"
+  fi
   # A real certificate gets Apple's timestamp; an ad-hoc signature can't have one.
   if [[ "$IDENTITY" == "-" ]]; then STAMP=(--timestamp=none); else STAMP=(--timestamp); fi
-  codesign --force --sign "$IDENTITY" $STAMP --entitlements scripts/assets/AppStore.entitlements "$APP" >/dev/null
+  codesign --force --sign "$IDENTITY" $STAMP --entitlements "$ENTITLEMENTS" "$APP" >/dev/null
   echo "Built $APP (Mac App Store variant, sandboxed)"
+  # The installer package App Store Connect takes (upload it with Transporter).
+  if [[ -n "$LL_INSTALLER_IDENTITY" ]]; then
+    PKG="$OUT/Greenroom-$VERSION-$BUILD.pkg"
+    rm -f "$PKG"
+    productbuild --component "$APP" /Applications --sign "$LL_INSTALLER_IDENTITY" "$PKG" >/dev/null
+    echo "Built $PKG"
+  fi
 else
   codesign --force --sign - --timestamp=none "$APP" >/dev/null
   echo "Built $APP"

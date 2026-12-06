@@ -191,6 +191,21 @@ struct EndingTests {
         #expect(ending.decide(m) == .listen)
     }
 
+    @Test func aNoiseThenSilenceIsStillSayingNothing() {
+        // The chime or a cough was picked up, then the actor stays quiet: prompts, never an ending.
+        var m = moment("", silence: 11)
+        m.heardSpeech = true
+        m.elapsed = 4
+        #expect(ending.decide(m) == .listen)
+        m.elapsed = 5.1
+        #expect(ending.decide(m) == .prompt)
+        m.elapsed = 60
+        m.prompts = 12
+        #expect(ending.decide(m) == .listen)
+        // With prompts off too.
+        #expect(LineEnding(silenceTimeout: 1.3, promptDelay: 0).decide(m) == .listen)
+    }
+
     @Test func withoutRecognitionSilenceEndsIt() {
         var m = moment("", silence: 1.4)
         m.recognising = false

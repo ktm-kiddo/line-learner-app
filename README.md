@@ -72,14 +72,23 @@ That copy is signed with the sandbox entitlements in `scripts/assets/AppStore.en
 (microphone, outgoing network, files you choose) and sits beside `build/Greenroom.app` rather than
 replacing it. It keeps its library, voices and settings in a container of its own under
 `~/Library/Containers`, so it starts empty and doesn't touch the everyday copy's data. Signed ad hoc
-it runs on this Mac, for trying the sandbox; for upload, set `LL_SIGN_IDENTITY` to an Apple
-Distribution certificate's name (a paid Apple Developer account), then package and submit it.
-In the sandbox macOS offers fewer of its Siri voices to the app (one, where the everyday copy lists six or more).
+it runs on this Mac, for trying the sandbox.
 
-The app is signed ad hoc, not notarised (that needs a paid Apple Developer account), so on another
-Mac the first launch from the DMG is blocked once; then choose System Settings → Privacy & Security → **Open Anyway**.
-(Right-click → Open no longer skips this on macOS 15 and later.)
+To upload it (a paid Apple Developer account), name the two certificates and the Mac App Store
+provisioning profile, and the script also writes the installer package to send with Transporter:
 
+```sh
+LL_APP_STORE=1 \
+LL_SIGN_IDENTITY="Apple Distribution: Your Name (TEAMID)" \
+LL_INSTALLER_IDENTITY="3rd Party Mac Developer Installer: Your Name (TEAMID)" \
+LL_PROVISIONING_PROFILE=~/Downloads/Greenroom_Mac_App_Store.provisionprofile \
+./scripts/bundle.sh                  # → build/AppStore/Greenroom-<version>-<build>.pkg
+```
+
+The Mac and iPhone apps share the bundle identifier `org.linelearner.LineLearner`, so in App Store
+Connect they are one app with two platforms.
+
+SIRI_NOTE
 > **Command Line Tools only?** The macOS 27 SDK implements SwiftUI's `@State` as a macro whose plugin
 > ships only with Xcode. The scripts detect this and compile against the macOS 26 SDK, and the app runs
 > fine on macOS 27. The scripts also point the compiler at the Swift Testing macro plugin.
