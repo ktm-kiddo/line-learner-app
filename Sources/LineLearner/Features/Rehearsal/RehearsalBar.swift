@@ -50,20 +50,18 @@ struct RehearsalBar: View {
             SpeedMenu()
             CenterControl(script: script)
             MemoryMenu()
-            CircleButton(systemImage: "forward.end.fill", help: script.myCharacterIDs.isEmpty
-                         ? "Choose who you're playing to skip to your lines"
-                         : "Skip to my next line, starting a couple of lines before it (→)") {
-                engine.skipToMyNextLine(in: script.id)
-            }
-            .disabled(script.myCharacterIDs.isEmpty)
-            .opacity(script.myCharacterIDs.isEmpty ? 0.4 : 1)
-            .accessibilityLabel("Skip to my next line")
             OptionsButton()
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
         .glassEffect(.regular, in: Capsule())
         .glassEffectID("transport", in: glass)
+        // Skip to my next line sits just outside the capsule, on its own: inside, it would push
+        // play off the middle.
+        .overlay(alignment: .trailing) {
+            SkipToMyLineButton(script: script)
+                .alignmentGuide(.trailing) { $0[.leading] - 12 }
+        }
         .disabled(script.blocks.isEmpty)
         .onChange(of: engine.mode) { _, _ in model.revealed = [] }
     }
@@ -181,6 +179,29 @@ private struct CenterControl: View {
 }
 
 // MARK: - Side controls
+
+/// On to your next line, from a couple of lines before it so you hear your cue.
+private struct SkipToMyLineButton: View {
+    @Environment(AppModel.self) private var model
+    let script: Script
+
+    var body: some View {
+        let nobody = script.myCharacterIDs.isEmpty
+        Button { model.engine.skipToMyNextLine(in: script.id) } label: {
+            Image(systemName: "forward.end.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 46, height: 46)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .disabled(nobody)
+        .opacity(nobody ? 0.5 : 1)
+        .help(nobody ? "Choose who you're playing to skip to your lines"
+                     : "Skip to my next line, starting a couple of lines before it (→)")
+        .accessibilityLabel("Skip to my next line")
+    }
+}
 
 private struct CharacterPicker: View {
     @Environment(AppModel.self) private var model

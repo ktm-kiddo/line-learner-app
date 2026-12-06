@@ -36,9 +36,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   other Mac plays every line without making it again. Send Script on its own still sends just
   the script.
 
-- **Skip to my next line** (Mac, iPhone): a button on the rehearsal bar (⏭, right of the
-  line-hiding button on Mac and of next line on iPhone; → or Rehearse → Skip to My Next Line on
-  Mac) jumps ahead to your next line, starting two lines before it so you hear your cue. Press
+- **Skip to my next line** (Mac, iPhone): a ⏭ button (just right of the rehearsal bar's
+  capsule on Mac, beside Listen / Perform on iPhone, so play stays in the middle; → or
+  Rehearse → Skip to My Next Line on Mac) jumps ahead to your next line, starting two lines before it so you hear your cue. Press
   it again to hop to the one after. It works in Listen and Perform, playing or paused, once
   you've chosen who you play.
 

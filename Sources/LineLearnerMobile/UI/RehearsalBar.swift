@@ -2,8 +2,8 @@
 import SwiftUI
 import LineLearnerCore
 
-/// The controls under the page: Listen / Perform, then speed · previous · play · next · my next
-/// line (once you've said who you play) · memory.
+/// The controls under the page: Listen / Perform (and, once you've said who you play, skip to my
+/// next line beside it), then speed · previous · play · next · memory.
 /// While it's your line, play turns into ✕ · level meter · ✓ (tap the meter, or say “Line!”, for
 /// a prompt).
 struct RehearsalBar: View {
@@ -28,7 +28,22 @@ struct RehearsalBar: View {
                     .transition(.scale.combined(with: .opacity))
             }
             VStack(spacing: 10) {
-                ModePicker(script: script, chooseCharacter: chooseCharacter)
+                HStack(spacing: 10) {
+                    ModePicker(script: script, chooseCharacter: chooseCharacter)
+                    // On to your next line, from a couple of lines before it so you hear your cue.
+                    // Up here, not among the transport buttons, so play stays in the middle.
+                    if !script.myCharacterIDs.isEmpty {
+                        Button { engine.skipToMyNextLine(in: script.id) } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .frame(width: 44, height: 32)
+                                .background(Capsule().fill(.quaternary.opacity(0.6)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Skip to my next line")
+                    }
+                }
                 HStack(spacing: 0) {
                     SpeedMenu()
                     Spacer(minLength: 4)
@@ -41,11 +56,6 @@ struct RehearsalBar: View {
                     if !engine.isListening {
                         Spacer(minLength: 4)
                         RoundButton(systemImage: "forward.fill", label: "Next line", repeats: true) { engine.next(in: script.id) }
-                        // On to your next line, from a couple of lines before it so you hear your cue.
-                        if !script.myCharacterIDs.isEmpty {
-                            Spacer(minLength: 4)
-                            RoundButton(systemImage: "forward.end.fill", label: "Skip to my next line") { engine.skipToMyNextLine(in: script.id) }
-                        }
                     }
                     Spacer(minLength: 4)
                     MemoryMenu()
