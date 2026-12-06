@@ -66,6 +66,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- Switching between Listen and Perform (or changing who you play, Cue Drill or Silence My
+  Lines) while a line is being read no longer starts that line again from the beginning. It's
+  read to the end, and the rehearsal carries on from the next line in the new mode.
 - The welcome screen (Mac) shows Greenroom's icon, the highlighted script page, instead of the
   old theatre masks.
 - Holding **⏭ or ⏮** (the keyboard's media keys, or a headphone button) runs through the

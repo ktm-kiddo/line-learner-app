@@ -43,12 +43,35 @@ final class RehearsalEngine {
     func replan() {
         guard let scriptID else { return }
         if isActive {
-            begin(scriptID: scriptID, from: currentBlockID)
+            if !replanUnderCurrentLine() { begin(scriptID: scriptID, from: currentBlockID) }
         } else {
             let block = currentBlockID
             steps = []
             currentBlockID = block
         }
+    }
+
+    /// While a line is being read out, a change of options (e.g. switching to Perform halfway
+    /// through it) doesn't start that line again: it's read to the end, and the run carries on from
+    /// the next line under the new plan. Returns false when the run has to be restarted instead.
+    private func replanUnderCurrentLine() -> Bool {
+        guard phase == .speaking, stepIndex < steps.count, case .speak = steps[stepIndex].action,
+              let scriptID, let script = library.script(scriptID),
+              let current = script.index(ofBlock: steps[stepIndex].blockID),
+              !(mode == .perform && script.myCharacterIDs.isEmpty) else { return false }
+        #if os(watchOS)
+        // The watch's audio session is set up for recording or not when a run starts.
+        guard AudioSession.listens == (mode == .perform && listener.usesMicrophone) else { return false }
+        #endif
+        let plan = RehearsalPlanner.steps(for: script, options: options(for: script), blockRange: runRange)
+        let next = plan.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) > current } ?? plan.count
+        steps = plan
+        stepIndex = max(0, next - 1)
+        nextStepAfterLine = next
+        progress = (stepIndex, steps.count)
+        AudioSession.listens = mode == .perform && listener.usesMicrophone
+        if mode == .perform { SpeechListener.prepare(localeIdentifier: settings.recognitionLocale) }
+        return true
     }
 
     /// A run is in progress (speaking, listening, or between lines).
@@ -68,6 +91,8 @@ final class RehearsalEngine {
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var pendingCommand: Command?
     @ObservationIgnored private var hintLevel = 0
+    /// Set when the plan changed under the line being read: the step the run goes on to after it.
+    @ObservationIgnored private var nextStepAfterLine: Int?
     /// With the microphone left open into the next line: how many words of each recogniser's
     /// transcript the line just finished used up. nil: all of them.
     @ObservationIgnored private var carriedWords: [Int]?
@@ -178,6 +203,7 @@ final class RehearsalEngine {
         runTask?.cancel()
         runTask = nil
         isActive = false
+        nextStepAfterLine = nil
         player.stop()
         if keepingMicrophone { listener.stop() } else { listener.closeMicrophone() }
         listeningAheadFor = nil
@@ -327,7 +353,7 @@ final class RehearsalEngine {
             } catch {
                 errorMessage = error.localizedDescription
             }
-            stepIndex += 1
+            if let next = nextStepAfterLine { stepIndex = next; nextStepAfterLine = nil } else { stepIndex += 1 }
         }
         guard !Task.isCancelled else { return }
         progress = (steps.count, steps.count)
