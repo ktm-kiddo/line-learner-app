@@ -41,6 +41,7 @@ cloud voices from ElevenLabs, Google and others.
 | ⌘1 / ⌘2 | Listen / Perform |
 | ⌘K | Cue drill |
 | ⌘I | Show / hide cast |
+| ⌘Return (typing a line) | Save it and type the next line below |
 
 ## Building
 

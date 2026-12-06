@@ -30,7 +30,7 @@ struct ScriptReaderView: View {
                     .buttonStyle(.borderless)
                     .padding(.horizontal, 24)
                     .padding(.top, 16)
-                    .help("Add a line at the end. Right-click any line to add one above or below it.")
+                    .help("Add a line at the end. Right-click any line to add one above or below it; while typing one, ⌘Return starts the next.")
                     Color.clear.frame(height: 40)
                 }
                 .scrollTargetLayout()
@@ -458,7 +458,9 @@ struct BlockActions: View {
 
 /// Double-click a line and it becomes editable right where it sits, in its own type — no panel.
 /// It stays open until you're done with it: Return or Done saves, Escape or Cancel discards,
-/// Option-Return adds a line break, and clicking another line saves and closes it. Losing focus
+/// Option-Return adds a line break, and clicking another line saves and closes it. ⌘Return (or
+/// Next Line) saves and opens a new line just below, already given to whoever probably speaks
+/// next, so a run of lines can be typed without the mouse. Losing focus
 /// (another window, a dictation app pasting in) never closes it. Who says the line is chosen
 /// right here, from the cast; a new line starts with nobody, so it's always a deliberate choice.
 struct BlockEditor: View {
@@ -497,12 +499,16 @@ struct BlockEditor: View {
                     Label("Choose who says this line", systemImage: "person.crop.circle.badge.questionmark")
                         .foregroundStyle(.orange)
                 } else {
-                    Text("Return to save · Esc to cancel · ⌥Return for a new line")
+                    Text("Return to save · ⌘Return for the next line · ⌥Return for a line break · Esc to cancel")
                         .foregroundStyle(.tertiary)
                 }
                 Spacer(minLength: 8)
                 Button("Cancel") { cancel() }
                     .buttonStyle(.borderless)
+                Button("Next Line") { saveAndAddNext() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Save this line and type the next one below it (⌘Return)")
                 Button("Done") { commit() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
@@ -510,6 +516,8 @@ struct BlockEditor: View {
             .font(.caption)
         }
         .onKeyPress(.escape) { cancel(); return .handled }
+        // ⌘Return arrives through the Rehearse menu (Save and Add Next Line).
+        .onChange(of: model.nextLineRequests) { saveAndAddNext() }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -633,6 +641,16 @@ struct BlockEditor: View {
         closed = true
         model.editorDraft = ""
         model.editingBlockID = nil
+    }
+
+    /// Saves this line and opens a new one just below it, given to whoever probably speaks next
+    /// (in a conversation, the person before last). Nothing happens on an empty line, and a line
+    /// still waiting for its speaker stays open asking for one.
+    private func saveAndAddNext() {
+        guard !closed, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        commit()
+        guard closed, let script = model.store.script(scriptID), let i = script.index(ofBlock: block.id) else { return }
+        model.insertLine(near: block.id, in: scriptID, speaker: AppModel.likelySpeaker(at: i + 1, in: script))
     }
 
     /// Saves and closes. A line still waiting for its speaker stays open, unless it's being

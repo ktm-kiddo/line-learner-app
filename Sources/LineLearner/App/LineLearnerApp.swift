@@ -167,8 +167,12 @@ struct LineLearnerCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Button("Previous Line") { if let id = model.selectedScriptID { model.engine.previous(in: id) } }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            Button("I'm Done With My Line") { model.engine.finishLine() }
-                .keyboardShortcut(.return, modifiers: .command)
+            // While a line is open for editing, ⌘Return saves it and starts the next one instead
+            // (key equivalents reach the menu even from inside the editor's text field).
+            Button(model.editingBlockID == nil ? "I'm Done With My Line" : "Save and Add Next Line") {
+                if model.editingBlockID == nil { model.engine.finishLine() } else { model.nextLineRequests += 1 }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
             Button("Prompt Me (Line!)") { model.engine.requestHint() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
             Divider()

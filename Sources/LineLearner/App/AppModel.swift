@@ -59,6 +59,9 @@ final class AppModel {
     }
     /// The words in the open line editor, not yet saved.
     @ObservationIgnored var editorDraft = ""
+    /// Bumped by Save and Add Next Line (⌘Return while a line is open): the open editor saves its
+    /// line and opens a new one below it.
+    var nextLineRequests = 0
     /// Block the reader should scroll to (scene navigation).
     var scrollTarget: UUID?
     /// Whether the rehearsal's current line is above (true) or below (false) the part of the
@@ -345,14 +348,14 @@ final class AppModel {
     // MARK: Adding lines
 
     /// Adds an empty line next to `blockID` (or at the end) and opens it for typing. Left empty,
-    /// it's removed again when the editor closes.
-    func insertLine(near blockID: UUID?, above: Bool = false, in scriptID: UUID) {
+    /// it's removed again when the editor closes. `speaker` is chosen already (the next line of a
+    /// run typed with ⌘Return); otherwise nobody says it yet, and the editor asks who does.
+    func insertLine(near blockID: UUID?, above: Bool = false, in scriptID: UUID, speaker: UUID? = nil) {
         var added: UUID?
         update(scriptID) { s in
             let index = blockID.flatMap { s.index(ofBlock: $0) }
             let at = index.map { above ? $0 : $0 + 1 } ?? s.blocks.count
-            // Nobody says it yet: the editor asks who does, rather than guessing.
-            let block = Block(kind: .dialogue, characterID: nil, segments: [], confidence: 1)
+            let block = Block(kind: .dialogue, characterID: speaker, segments: [], confidence: 1)
             s.blocks.insert(block, at: at)
             added = block.id
         }

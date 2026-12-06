@@ -464,8 +464,8 @@ enum SnapshotRunner {
                 let added = model.editingBlockID
                 let withNew = model.selectedScript!
                 let newIndex = added.flatMap { withNew.index(ofBlock: $0) }
-                check(newIndex == withNew.index(ofBlock: first.id)! + 1 && withNew.blocks[newIndex!].characterID != nil && withNew.blocks[newIndex!].characterID != first.characterID,
-                      "Add Line Below: an empty line for the other speaker, opened for typing")
+                check(newIndex == withNew.index(ofBlock: first.id)! + 1 && withNew.blocks[newIndex!].characterID == nil,
+                      "Add Line Below: an empty line, opened for typing, with nobody chosen to say it")
                 model.editingBlockID = nil
                 check(model.selectedScript!.blocks.count == script.blocks.count, "closing it empty removes it again")
                 model.insertLine(near: first.id, above: true, in: script.id)
@@ -474,6 +474,13 @@ enum SnapshotRunner {
                 model.editingBlockID = nil
                 let after = model.selectedScript!
                 check(after.index(ofBlock: kept) == after.index(ofBlock: first.id)! - 1, "a typed line is kept, above")
+                let next = AppModel.likelySpeaker(at: after.index(ofBlock: first.id)! + 1, in: after)
+                model.insertLine(near: first.id, in: script.id, speaker: next)
+                let chained = model.selectedScript!.blocks.first { $0.id == model.editingBlockID }
+                check(next != nil && next != first.characterID && chained?.characterID == next,
+                      "⌘Return: the next line goes to whoever probably speaks next")
+                model.editingBlockID = nil
+                check(model.selectedScript!.blocks.count == after.blocks.count, "the next line, left empty, is removed again")
                 let newcomer = model.character(named: "Stranger", in: script.id)
                 check(newcomer != nil && model.selectedScript!.character(newcomer)?.name == "STRANGER", "a new character can be added from the editor")
                 check(model.character(named: "kid", in: script.id) == kid.id, "typing an existing name reuses that character")

@@ -33,6 +33,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- Add lines quickly (Mac): while typing a line, ⌘Return (or the editor's Next Line button)
+  saves it and opens a new line just below, already given to whoever probably speaks next
+  (the person before last, so a two-hander alternates). Type a whole exchange without the
+  mouse; Esc on the empty last one drops it.
 - Undo for Delete Block (Mac): ⌘Z (Edit ▸ Undo) puts a deleted line back where it was,
   and ⌘⇧Z deletes it again.
 - Two themes: **Typewriter** (onion-skin paper, ribbon-blue ink, typewriter type) and
