@@ -190,7 +190,7 @@ struct AddScriptView: View {
                 if !r.characters.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            ForEach(r.characters) { role in
+                            ForEach(r.characters.filter(\.isIndividual)) { role in
                                 Text(role.displayName)
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 8).padding(.vertical, 4)

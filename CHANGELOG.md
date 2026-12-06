@@ -14,6 +14,12 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Lines said together** belong to the people saying them, not to a new character. In a
+  line's editor (Mac), ⌘-click more names to have them say it in unison; a line's right-click
+  menu has **Said Together With** for the same. Imported cues such as "MARY, JOHN & SUE:" are
+  read as those three people, each a character of their own even if one never speaks alone.
+  Groups no longer show in the cast, the import summary or character counts.
+
 - **Send Script with Audio…** (Mac), beside Send Script in the Export menu and a script's
   right-click menu: packs the script with all the audio already made for it into one file,
   showing its progress, then opens the share menu (AirDrop, Messages, Mail). The iPhone or

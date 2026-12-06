@@ -407,8 +407,9 @@ struct BlockActions: View {
             }
         }
         if block.kind == .dialogue || block.kind == .direction {
+            let speakers = block.kind == .dialogue ? script.speakers(of: block.characterID) : []
             Menu("Speaker") {
-                ForEach(script.characters) { role in
+                ForEach(script.characters.filter { $0.groupMemberIDs.isEmpty }) { role in
                     Button {
                         model.update { s in
                             guard let i = s.index(ofBlock: block.id) else { return }
@@ -417,7 +418,25 @@ struct BlockActions: View {
                             s.blocks[i].confidence = 1
                         }
                     } label: {
-                        if block.characterID == role.id { Label(role.name, systemImage: "checkmark") } else { Text(role.name) }
+                        if speakers.contains(role.id) { Label(role.displayName, systemImage: "checkmark") } else { Text(role.displayName) }
+                    }
+                }
+            }
+            // Several people saying the line in unison: each of them, not a new character.
+            if block.kind == .dialogue, let first = speakers.first, script.character(first)?.isIndividual == true {
+                Menu("Said Together With") {
+                    ForEach(script.characters.filter { $0.isIndividual && $0.id != first }) { role in
+                        Button {
+                            model.update { s in
+                                guard let i = s.index(ofBlock: block.id) else { return }
+                                var who = s.speakers(of: s.blocks[i].characterID)
+                                if let at = who.firstIndex(of: role.id) { who.remove(at: at) } else { who.append(role.id) }
+                                s.blocks[i].characterID = s.speaker(saying: who)
+                                s.blocks[i].confidence = 1
+                            }
+                        } label: {
+                            if speakers.contains(role.id) { Label(role.displayName, systemImage: "checkmark") } else { Text(role.displayName) }
+                        }
                     }
                 }
             }
@@ -469,7 +488,8 @@ struct BlockEditor: View {
     let block: Block
     @State private var text = ""
     @State private var kind: BlockKind = .dialogue
-    @State private var speakerID: UUID?
+    /// Who says the line: one person, or several in unison.
+    @State private var speakerIDs: [UUID] = []
     @State private var addingName = false
     @State private var newName = ""
     @State private var needsSpeaker = false
@@ -480,7 +500,7 @@ struct BlockEditor: View {
     var body: some View {
         let scale = model.settings.textScale
         let script = model.store.script(scriptID)
-        let role = script?.character(speakerID)
+        let role = script?.character(speakerIDs.first)
         let color = kind == .dialogue ? Theme.color(for: role) : Theme.narrator
         VStack(alignment: .leading, spacing: 10) {
             if let script, kind == .dialogue || kind == .direction {
@@ -498,6 +518,11 @@ struct BlockEditor: View {
                 if needsSpeaker {
                     Label("Choose who says this line", systemImage: "person.crop.circle.badge.questionmark")
                         .foregroundStyle(.orange)
+                } else if kind == .dialogue, speakerIDs.count > 1, let script {
+                    let names = speakerIDs.compactMap { script.character($0)?.displayName }
+                    Label("Said together by \(names.dropLast().joined(separator: ", ")) & \(names.last ?? "") · ⌘-click a name to take them off",
+                          systemImage: "person.3")
+                        .foregroundStyle(.secondary)
                 } else {
                     Text("Return to save · ⌘Return for the next line · ⌥Return for a line break · Esc to cancel")
                         .foregroundStyle(.tertiary)
@@ -526,7 +551,7 @@ struct BlockEditor: View {
         .onAppear {
             text = block.plainText
             kind = block.kind
-            speakerID = block.kind == .dialogue ? block.characterID : nil
+            speakerIDs = block.kind == .dialogue ? model.store.script(scriptID)?.speakers(of: block.characterID) ?? [] : []
             model.editorDraft = text
             closed = false
             focus = .text
@@ -539,7 +564,9 @@ struct BlockEditor: View {
         }
         // A change made from the line's menu while it's open (type, speaker) shows here too.
         .onChange(of: block.kind) { _, new in kind = new }
-        .onChange(of: block.characterID) { _, new in if let new { speakerID = new; needsSpeaker = false } }
+        .onChange(of: block.characterID) { _, new in
+            if let new { speakerIDs = model.store.script(scriptID)?.speakers(of: new) ?? [new]; needsSpeaker = false }
+        }
         // Back from another app (a dictation app, say): the cursor is back in the line.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !closed, focus == nil, !addingName { focus = .text }
@@ -547,15 +574,28 @@ struct BlockEditor: View {
         .onDisappear { commit(force: true) } // another line clicked, or the script switched mid-edit
     }
 
-    /// The cast as chips: click who says the line (or make it a stage direction, or add someone new).
+    /// The cast as chips: click who says the line, ⌘-click others who say it with them (or make it
+    /// a stage direction, or add someone new). A line said together isn't a new character: it's
+    /// given to the people saying it.
     @ViewBuilder private func speakerPicker(_ script: Script) -> some View {
         WordFlow(spacing: 6, lineSpacing: 6) {
-            ForEach(script.characters) { role in
-                let selected = kind == .dialogue && speakerID == role.id
+            // Groups ("KID & PARENT") aren't chips of their own: their members light up instead.
+            ForEach(script.characters.filter { $0.groupMemberIDs.isEmpty }) { role in
+                let selected = kind == .dialogue && speakerIDs.contains(role.id)
                 let color = Theme.color(for: role)
                 Button {
                     kind = .dialogue
-                    speakerID = role.id
+                    if NSEvent.modifierFlags.contains(.command), role.isIndividual {
+                        // Together with whoever else says it (never with a chorus, which is everyone).
+                        speakerIDs.removeAll { script.character($0)?.isIndividual != true }
+                        if let i = speakerIDs.firstIndex(of: role.id) {
+                            if speakerIDs.count > 1 { speakerIDs.remove(at: i) }
+                        } else {
+                            speakerIDs.append(role.id)
+                        }
+                    } else {
+                        speakerIDs = [role.id]
+                    }
                     needsSpeaker = false
                     focus = .text
                 } label: {
@@ -569,7 +609,7 @@ struct BlockEditor: View {
                     .overlay(Capsule().strokeBorder(needsSpeaker ? Color.orange.opacity(0.6) : .clear))
                 }
                 .buttonStyle(.plain)
-                .help("\(role.name) says this line")
+                .help(role.isIndividual ? "\(role.displayName) says this line · ⌘-click to add them, said together" : "\(role.displayName) says this line")
             }
             if addingName {
                 TextField("Name", text: $newName)
@@ -589,7 +629,7 @@ struct BlockEditor: View {
             }
             chip("Stage Direction", systemImage: "text.alignleft", selected: kind == .direction) {
                 kind = .direction
-                speakerID = nil
+                speakerIDs = []
                 needsSpeaker = false
                 focus = .text
             }
@@ -613,7 +653,7 @@ struct BlockEditor: View {
         addingName = false
         if !name.isEmpty, let id = model.character(named: name, in: scriptID) {
             kind = .dialogue
-            speakerID = id
+            speakerIDs = model.store.script(scriptID)?.speakers(of: id) ?? [id]
             needsSpeaker = false
         }
         focus = .text
@@ -658,15 +698,15 @@ struct BlockEditor: View {
     private func commit(force: Bool = false) {
         guard !closed else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        var speaker = speakerID
+        var speakers = speakerIDs
         var confidence = 1.0
-        if kind == .dialogue, speaker == nil, !trimmed.isEmpty {
+        if kind == .dialogue, speakers.isEmpty, !trimmed.isEmpty {
             guard force else {
                 needsSpeaker = true
                 return
             }
             if let script = model.store.script(scriptID), let i = script.index(ofBlock: block.id) {
-                speaker = AppModel.likelySpeaker(at: i, in: script)
+                speakers = AppModel.likelySpeaker(at: i, in: script).map { [$0] } ?? []
             }
             confidence = 0.5 // shows the "?" so the guess gets checked
         }
@@ -680,7 +720,7 @@ struct BlockEditor: View {
             guard let i = s.index(ofBlock: block.id) else { return }
             s.blocks[i].kind = kind
             s.blocks[i].segments = kind == .dialogue ? Segment.parse(trimmed) : [.spoken(trimmed)]
-            s.blocks[i].characterID = kind == .dialogue ? speaker : nil
+            s.blocks[i].characterID = kind == .dialogue ? s.speaker(saying: speakers) : nil
             s.blocks[i].confidence = confidence
         }
     }

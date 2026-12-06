@@ -545,7 +545,8 @@ public struct ScriptParser: Sendable {
         }
 
         /// How often this name appears as a speaker, across any cue style.
-        /// Ensemble cues ("ALL", "KID & PARENT" where both speak elsewhere) count as well established.
+        /// Ensemble cues ("ALL", "KID & PARENT" where both speak elsewhere) count as well established,
+        /// as do groups where at least half speak elsewhere ("MARY, JOHN & SUE", Sue never alone).
         func frequency(of key: String) -> Int {
             var direct = (colonCounts[key] ?? 0) + (dotCounts[key] ?? 0) + (dashCounts[key] ?? 0) + (screenplayCounts[key] ?? 0)
             if titleDotNames.contains(key) { direct += titleDotCounts[key] ?? 0 }
@@ -553,7 +554,10 @@ public struct ScriptParser: Sendable {
             if direct >= 2 { return direct }
             if known.contains(key) || CharacterKey.chorusNames.contains(key) { return max(direct, 2) }
             let parts = CharacterKey.groupParts(key)
-            if parts.count >= 2, parts.allSatisfy({ frequency(of: $0) >= 2 }) { return max(direct, 2) }
+            if parts.count >= 2, parts.allSatisfy(CharacterKey.looksLikeName) {
+                let established = parts.filter { frequency(of: $0) >= 2 }.count
+                if established * 2 >= parts.count { return max(direct, 2) }
+            }
             return direct
         }
     }
@@ -878,12 +882,19 @@ public struct ScriptParser: Sendable {
             // plus anyone an ensemble cue ("KID & PARENT") is made of.
             let speaking = Set(blocks.compactMap(\.characterID))
             var keep = characterOrder.filter { ids[$0].map(speaking.contains) ?? false }
+            // Someone who only ever speaks with others ("MARY, JOHN & SUE") is still their own
+            // character, so the line is the three of them in unison rather than a new person.
+            var ids = ids, order = characterOrder
             for key in keep {
-                for part in CharacterKey.groupParts(key) where ids[part] != nil && !keep.contains(part) {
-                    keep.append(part)
+                let parts = CharacterKey.groupParts(key)
+                guard parts.count >= 2, !CharacterKey.chorusNames.contains(key), parts.allSatisfy(CharacterKey.looksLikeName) else { continue }
+                for part in parts where ids[part] == nil {
+                    ids[part] = UUID()
+                    order.insert(part, at: order.firstIndex(of: key) ?? order.endIndex)
                 }
+                for part in parts where !keep.contains(part) { keep.append(part) }
             }
-            var characters = characterOrder.filter(keep.contains).map { key in
+            var characters = order.filter(keep.contains).map { key in
                 Role(id: ids[key]!, name: displayNames[key] ?? key)
             }
             ScriptParser.resolveEnsembles(&characters, ids: ids)
@@ -1158,8 +1169,15 @@ public enum CharacterKey {
     }
 
     /// The people a group cue names: "KID & PARENT" → ["KID", "PARENT"]; one name → just it.
-    static func groupParts(_ key: String) -> [String] {
+    public static func groupParts(_ key: String) -> [String] {
         key.split(separator: ParserPatterns.groupSeparator).map { String($0).trimmed }.filter { !$0.isEmpty }
+    }
+
+    /// A part of a group cue that reads as one person's name: a few words of letters ("MRS. BROWN").
+    public static func looksLikeName(_ part: String) -> Bool {
+        let words = part.split(separator: " ")
+        return (1...3).contains(words.count) && part.contains(where: \.isLetter)
+            && part.allSatisfy { $0.isLetter || $0 == " " || $0 == "." || $0 == "'" || $0 == "-" || $0 == "’" }
     }
 }
 
@@ -1306,7 +1324,7 @@ enum ParserPatterns {
     nonisolated(unsafe) static let standaloneSection = #/(?i)(prologue|epilogue|intermission|interval)\.?/#
     nonisolated(unsafe) static let cutTo = #/[A-Z .\-]+ TO:/#
     nonisolated(unsafe) static let transitionPhrase = #/(FADE (IN|OUT)|FADE TO BLACK|BLACKOUT|LIGHTS (UP|DOWN|OUT|FADE)|CURTAIN|THE END|END OF (ACT|SCENE|PLAY)( [A-Z0-9]+)?)[.:!]?/#
-    nonisolated(unsafe) static let colonCue = #/([\p{Lu}\p{Lo}][\p{L}0-9 .'’\-&/]{0,34}?)\s*(?:\(([^)]{1,60})\))?\s*[:：]\s*(.*)/#
+    nonisolated(unsafe) static let colonCue = #/([\p{Lu}\p{Lo}][\p{L}0-9 .'’\-&/,]{0,34}?)\s*(?:\(([^)]{1,60})\))?\s*[:：]\s*(.*)/#
     nonisolated(unsafe) static let dotCue = #/((?:(?:MR|MRS|MS|DR|ST|PROF|SGT|CAPT|REV)\.\s+)?[\p{Lu}][\p{Lu} '’\-&]{1,30}?)\s*(?:(?:\(([^)]{1,60})\)|\[([^\]]{1,60})\])\s*[.,]|\.)\s+(\S.*)/#
     nonisolated(unsafe) static let dashCue = #/((?:(?:MR|MRS|MS|DR|ST|PROF|SGT|CAPT|REV)\.\s+)?[\p{Lu}][\p{Lu} '’\-&]{1,30}?)\s*(?:\(([^)]{1,60})\))?\s+[–—\-]\s+(\S.*)/#
     nonisolated(unsafe) static let titleDotCue = #/((?:(?:Mr|Mrs|Ms|Dr|Prof|Rev|St)\. )?(?:\p{Lu}[\p{L}'’\-]* ){0,2}\p{Lu}[\p{L}'’\-]+)\.\s+(?:\(([^)]{1,80})\)\s*)?(\S.*)/#

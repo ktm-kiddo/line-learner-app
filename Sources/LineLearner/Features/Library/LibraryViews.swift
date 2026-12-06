@@ -134,7 +134,7 @@ private struct ScriptRow: View {
     private var summary: String {
         let mine = script.characters.filter { script.myCharacterIDs.contains($0.id) }.map { $0.displayName }
         if !mine.isEmpty { return "as " + mine.joined(separator: " & ") }
-        return "\(counted(script.characters.count, "character")) · \(counted(script.blocks.filter { $0.kind == .dialogue }.count, "line"))"
+        return "\(counted(script.characters.filter(\.isIndividual).count, "character")) · \(counted(script.blocks.filter { $0.kind == .dialogue }.count, "line"))"
     }
 }
 

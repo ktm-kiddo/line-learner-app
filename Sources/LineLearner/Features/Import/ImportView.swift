@@ -191,7 +191,7 @@ struct ImportView: View {
                 Stat(value: max(1, parsed.sceneCount), label: "scenes")
             }
             WordFlow(spacing: 6, lineSpacing: 6) {
-                ForEach(r.characters) { role in
+                ForEach(r.characters.filter(\.isIndividual)) { role in
                     Chip(text: role.displayName, color: Theme.color(for: role))
                 }
             }
