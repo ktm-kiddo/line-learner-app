@@ -40,8 +40,6 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 - **Hold ◀◀ / ▶▶** on iPhone to step quickly through lines.
 - **iPhone: prepare a whole script ahead.** Every line is made and kept, so rehearsals play
   offline and never wait. The lock screen shows who's speaking, in their colour.
-- **AirPods control** (Mac): pressing the AirPods' stem pauses and resumes the rehearsal even
-  while the microphone is listening for your line.
 
 ### Changed
 
@@ -58,7 +56,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
-- Pressing the AirPods' stem while the microphone was listening crashed the Mac app.
+- When the microphone opened for your line, the rehearsal flipped rapidly between paused and
+  playing (and, before that, an AirPods press crashed the app). Both came from an attempt to
+  make the AirPods' stem pause while listening, which has been taken out.
 - The script window no longer crops its contents on both sides when it's narrower than its
   content.
 - Going back to a line you've already said in Perform mode hides it again, instead of showing

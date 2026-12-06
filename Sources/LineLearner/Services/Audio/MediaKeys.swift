@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import MediaPlayer
 import Observation
@@ -41,29 +40,7 @@ final class MediaKeys {
             model.engine.previous(in: id)
             return true
         }
-        listenForHeadphoneMute()
         observe()
-    }
-
-    /// While the microphone is open (Perform mode, listening for your line), macOS treats a press
-    /// of the AirPods' stem (or another headset's button) as "mute the microphone", as in a call,
-    /// and never sends it as play/pause. Here it pauses (or plays) the rehearsal, as it would with
-    /// any other app, and the microphone is left as it was.
-    private func listenForHeadphoneMute() {
-        try? AVAudioApplication.shared.setInputMuteStateChangeHandler(Self.muteHandler { [weak model] in
-            if let model, let id = model.selectedScriptID { model.engine.togglePlayPause(for: id) }
-            // Taken as play/pause, not a mute: the microphone stays live for the next line.
-            try? AVAudioApplication.shared.setInputMuted(false)
-        })
-    }
-
-    /// Built outside the main actor, like `add`: the system calls it on its own audio queue, and a
-    /// closure made on the main actor traps there (it crashed the app on the first press).
-    private nonisolated static func muteHandler(_ action: @escaping @MainActor @Sendable () -> Void) -> @Sendable (Bool) -> Bool {
-        { _ in
-            Task { @MainActor in action() }
-            return true
-        }
     }
 
     /// Built outside the main actor: the system may call handlers from any thread, so each one
