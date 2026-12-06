@@ -129,9 +129,10 @@ struct DialogueView: View {
         if context.isMine && context.mode == .perform && (context.match != nil || masked) {
             PerformedLine(block: block, context: context, color: color, fontSize: size, masked: masked)
         } else {
+            // Not selectable: a click on the words acts like a click anywhere on the line (play
+            // from here; double-click to edit), instead of selecting a word. Copy is in the line's menu.
             styledText(size: size)
                 .lineSpacing(6)
-                .textSelection(.enabled)
         }
     }
 

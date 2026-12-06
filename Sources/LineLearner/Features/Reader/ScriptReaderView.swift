@@ -313,6 +313,10 @@ struct BlockActions: View {
         }
         Divider()
         Button("Edit Text", systemImage: "pencil") { model.editingBlockID = block.id }
+        Button("Copy Text", systemImage: "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(block.plainText, forType: .string)
+        }
         Button("Add Line Above", systemImage: "text.line.first.and.arrowtriangle.forward") {
             model.insertLine(near: block.id, above: true, in: script.id)
         }
