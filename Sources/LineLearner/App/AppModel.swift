@@ -304,6 +304,44 @@ final class AppModel {
         engine.replan()
     }
 
+    // MARK: Deleting lines
+
+    /// Deletes a block, undoably (Edit ▸ Undo / ⌘Z puts it back where it was; ⌘⇧Z deletes it again).
+    func deleteBlock(_ blockID: UUID, in scriptID: UUID, undoManager: UndoManager?) {
+        guard let script = store.script(scriptID), let i = script.index(ofBlock: blockID) else { return }
+        let removed = script.blocks[i]
+        // The page it started now starts with the block after it.
+        let handsPageOn = removed.page != nil && i + 1 < script.blocks.count && script.blocks[i + 1].page == nil
+        let nextID = handsPageOn ? script.blocks[i + 1].id : nil
+        update(scriptID) { s in
+            guard let i = s.index(ofBlock: blockID) else { return }
+            if let nextID, let n = s.index(ofBlock: nextID) { s.blocks[n].page = removed.page }
+            s.blocks.remove(at: i)
+        }
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                model.restoreBlock(removed, at: i, takingPageFrom: nextID, in: scriptID, undoManager: undoManager)
+            }
+        }
+        undoManager.setActionName("Delete Block")
+    }
+
+    private func restoreBlock(_ block: Block, at index: Int, takingPageFrom nextID: UUID?, in scriptID: UUID, undoManager: UndoManager) {
+        update(scriptID) { s in
+            guard s.index(ofBlock: block.id) == nil else { return }
+            if let nextID, let n = s.index(ofBlock: nextID) { s.blocks[n].page = nil }
+            s.blocks.insert(block, at: min(index, s.blocks.count))
+        }
+        if selectedScriptID == scriptID { scrollTarget = block.id }
+        undoManager.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                model.deleteBlock(block.id, in: scriptID, undoManager: undoManager)
+            }
+        }
+        undoManager.setActionName("Delete Block")
+    }
+
     // MARK: Adding lines
 
     /// Adds an empty line next to `blockID` (or at the end) and opens it for typing. Left empty,

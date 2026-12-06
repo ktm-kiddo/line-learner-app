@@ -370,6 +370,7 @@ private struct BlockMenu: View {
 /// All block actions, shared by the hover menu and the right-click menu.
 struct BlockActions: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     let script: Script
     let block: Block
 
@@ -447,12 +448,8 @@ struct BlockActions: View {
         }
         Divider()
         Button("Delete Block", systemImage: "trash", role: .destructive) {
-            model.update { s in
-                guard let i = s.index(ofBlock: block.id) else { return }
-                // The page it started now starts with the block after it.
-                if let page = s.blocks[i].page, i + 1 < s.blocks.count, s.blocks[i + 1].page == nil { s.blocks[i + 1].page = page }
-                s.blocks.remove(at: i)
-            }
+            // A menu's own environment may have no undo manager; the window's is the one ⌘Z uses.
+            model.deleteBlock(block.id, in: script.id, undoManager: undoManager ?? NSApp.keyWindow?.undoManager)
         }
     }
 }

@@ -33,6 +33,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- Undo for Delete Block (Mac): ⌘Z (Edit ▸ Undo) puts a deleted line back where it was,
+  and ⌘⇧Z deletes it again.
 - Two themes: **Typewriter** (onion-skin paper, ribbon-blue ink, typewriter type) and
   **Playbill** (warm paper, coral, rounded type), each in light and dark.
 - A live preview at the top of the Theme settings (Mac and iPhone): a scrap of script drawn
