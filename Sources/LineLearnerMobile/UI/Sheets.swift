@@ -22,7 +22,6 @@ struct ScenesSheet: View {
                             row(act.asScene, title: act.title)
                         } else {
                             Section {
-                                row(act.asScene, title: "Whole of \(act.title.capitalized)")
                                 ForEach(act.scenes) { scene in row(scene, title: ActHeading.sceneTitle(scene.title)) }
                             } header: {
                                 Text(act.title)

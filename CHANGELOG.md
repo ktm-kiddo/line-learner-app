@@ -28,6 +28,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Removed
 
+- The "Whole of Act …" row in the iPhone Scenes sheet, with its play button. Play a scene
+  instead; acts still head their scenes.
 - The per-character Speed slider (Mac Cast panel). Voices are no longer given a speed at all:
   Kokoro, Apple and Siri voices speak at their natural rate. The rehearsal speed menu still
   changes playback afterwards. Speeds saved on characters are ignored.
