@@ -46,6 +46,7 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- Settings (Mac): **Storage** comes after **Theme**.
 - Voice kinds are named **Apple Voices, Breeze TTS 2, Kokoro** and **OpenRouter (online)**:
   only the one that needs the internet is marked, instead of “(on this Mac)” on two of the three
   that all run on the Mac.
