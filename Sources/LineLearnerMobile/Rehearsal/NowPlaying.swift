@@ -12,6 +12,9 @@ import LineLearnerCore
 final class NowPlaying {
     private unowned let model: PhoneModel
     private var claimed = false
+    /// While ⏭ or ⏮ is held: the loop stepping line after line, and whether to play on afterwards.
+    private var seekTask: Task<Void, Never>?
+    private var resumeAfterSeek = false
     /// The last artwork drawn, and for whom, so it's only redrawn when the speaker changes.
     private var artwork: (key: String, art: MPMediaItemArtwork)?
 
@@ -43,7 +46,30 @@ final class NowPlaying {
             model.engine.previous(in: id)
             return true
         }
+        // Holding ⏭/⏮ (or a headphone button) sends "seek" instead of repeated next/previous:
+        // run through the lines, quietly, until it's let go.
+        Self.addSeek(center.seekForwardCommand) { [weak self] begin in self?.seek(by: 1, begin: begin) }
+        Self.addSeek(center.seekBackwardCommand) { [weak self] begin in self?.seek(by: -1, begin: begin) }
         observe()
+    }
+
+    private func seek(by delta: Int, begin: Bool) {
+        seekTask?.cancel()
+        seekTask = nil
+        guard let id = model.openScriptID else { return }
+        guard begin else {
+            if resumeAfterSeek { model.engine.resume(id) }
+            resumeAfterSeek = false
+            return
+        }
+        resumeAfterSeek = resumeAfterSeek || model.engine.isActive
+        model.engine.pause() // paused, each step only moves the cursor instead of starting to speak
+        seekTask = Task { [weak self] in
+            while !Task.isCancelled, let self {
+                if delta > 0 { self.model.engine.next(in: id) } else { self.model.engine.previous(in: id) }
+                try? await Task.sleep(for: .milliseconds(220))
+            }
+        }
     }
 
     /// Built outside the main actor: the system may call handlers from any thread, so each one
@@ -55,6 +81,16 @@ final class NowPlaying {
                 return MainActor.assumeIsolated { action() } ? .success : .noActionableNowPlayingItem
             }
             Task { @MainActor in _ = action() }
+            return .success
+        }
+    }
+
+    /// Like `add`, for a seek command: tells the action whether seeking began (or ended).
+    private nonisolated static func addSeek(_ command: MPRemoteCommand, _ action: @escaping @MainActor @Sendable (Bool) -> Void) {
+        command.isEnabled = true
+        command.addTarget { event in
+            let begin = (event as? MPSeekCommandEvent)?.type == .beginSeeking
+            Task { @MainActor in action(begin) }
             return .success
         }
     }
