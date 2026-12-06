@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KokoroVoice
 import LineLearnerCore
 
 /// Breeze TTS 2, run on this Mac by MLX Audio in a private Python the app sets up.
@@ -14,7 +15,10 @@ nonisolated struct BreezeProvider: SpeechProvider {
     static let providerID = "breeze"
     var id: String { Self.providerID }
     var displayName: String { "Breeze TTS 2 (on this Mac)" }
-    var fileExtension: String { "wav" }
+    /// Kept compressed, like every other voice's clips (`ClipEncoding`): Breeze writes WAV, which
+    /// is encoded as it arrives. (Clips from before are `.wav`, and adopted: see `VoiceService.cachedURL`.)
+    var fileExtension: String { "caf" }
+    static let legacyFileExtension = "wav"
     var isReady: Bool { LocalModelCatalog.isInstalled(LocalModelCatalog.breeze) }
     var setupLabel: String { "Download Breeze TTS 2…" }
     /// The casting note designs the voice and directions shape the line: both change the sound.
@@ -71,8 +75,11 @@ nonisolated struct BreezeProvider: SpeechProvider {
             text = Self.events(in: direction).map { "(\($0)) " }.joined() + text
             instruct = "Deliver this line \(direction)."
         }
-        try await BreezeEngine.shared.render(.init(text: text, out: url.path, instruct: instruct, ref_audio: reference.path,
+        let wav = url.deletingLastPathComponent().appendingPathComponent(".breeze-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: wav) }
+        try await BreezeEngine.shared.render(.init(text: text, out: wav.path, instruct: instruct, ref_audio: reference.path,
                                                    ref_text: Self.referenceText, cfg_scale: instruct == nil ? nil : 4))
+        try await Task.detached(priority: .userInitiated) { try ClipEncoding.encode(wav, to: url) }.value
     }
 
     // MARK: Voice design

@@ -113,6 +113,10 @@ extension VoiceService {
         for r in needed {
             used.insert(fileURL(for: r).lastPathComponent)
             used.insert(fileURL(for: r, legacy: true).lastPathComponent)
+            // A Breeze line saved before its clips were compressed (it's compressed as it's next used).
+            if r.voice.providerID == BreezeProvider.providerID {
+                used.insert(fileURL(for: r).deletingPathExtension().appendingPathExtension(BreezeProvider.legacyFileExtension).lastPathComponent)
+            }
         }
         let files = (try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         return files.filter { !used.contains($0.lastPathComponent) }

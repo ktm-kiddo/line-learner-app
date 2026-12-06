@@ -174,6 +174,15 @@ final class VoiceService {
             guard FileManager.default.fileExists(atPath: unpacked.path), (try? FileManager.default.moveItem(at: unpacked, to: url)) != nil else { return nil }
             return url
         }
+        // A Breeze line saved before its clips were compressed: it plays as it is, and is
+        // compressed meanwhile (a line takes Breeze ten seconds or so to make again).
+        if request.voice.providerID == BreezeProvider.providerID {
+            let old = url.deletingPathExtension().appendingPathExtension(BreezeProvider.legacyFileExtension)
+            if FileManager.default.fileExists(atPath: old.path) {
+                compressLegacy(old, to: url)
+                return old
+            }
+        }
         // Clips saved before the key left out unused persona/direction: adopt them rather than
         // re-render (and, for cloud voices, pay again).
         let legacy = fileURL(for: request, legacy: true)
@@ -259,6 +268,20 @@ final class VoiceService {
     func refreshCacheSize() {
         let files = (try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         cacheBytes = files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    /// Old uncompressed Breeze clips being compressed, by file name.
+    @ObservationIgnored private var compressing: Set<String> = []
+
+    /// Compresses an old `.wav` clip into its `.caf` name in the background, then removes it.
+    private func compressLegacy(_ old: URL, to url: URL) {
+        guard compressing.insert(old.lastPathComponent).inserted else { return }
+        Task {
+            defer { compressing.remove(old.lastPathComponent) }
+            let done = (try? await Task.detached(priority: .utility) { try ClipEncoding.encode(old, to: url) }.value) != nil
+            if done { try? FileManager.default.removeItem(at: old) }
+            refreshCacheSize()
+        }
     }
 
     /// Clips rendered before they were stored compressed (`ClipEncoding`), compressed in the
