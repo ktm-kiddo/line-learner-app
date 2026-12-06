@@ -136,7 +136,15 @@ final class RehearsalEngine {
         }
         currentBlockID = steps[stepIndex].blockID
         progress = (stepIndex, steps.count)
+        forgetResults(from: currentBlockID, in: script)
         return true
+    }
+
+    /// Going back to a line means saying it again: it and the lines after it are hidden again
+    /// (in memory mode) instead of showing how they went last time.
+    private func forgetResults(from blockID: UUID?, in script: Script) {
+        guard !results.isEmpty, let blockID, let start = script.index(ofBlock: blockID) else { return }
+        results = results.filter { (script.index(ofBlock: $0.key) ?? -1) < start }
     }
 
     func togglePlayPause(for scriptID: UUID) {
@@ -225,6 +233,7 @@ final class RehearsalEngine {
         stepIndex = max(0, min(steps.count - 1, stepIndex + delta))
         currentBlockID = steps[stepIndex].blockID
         progress = (stepIndex, steps.count)
+        if let script = library.script(scriptID) { forgetResults(from: currentBlockID, in: script) }
         if wasActive { launch() }
     }
 
