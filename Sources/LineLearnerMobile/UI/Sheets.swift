@@ -5,7 +5,7 @@ import LineLearnerCore
 // MARK: - Scenes
 
 /// The play's acts and scenes, under the places you bookmarked. Tap one to go there; ▶ rehearses
-/// just that scene (or, for a bookmark, from there to the end of its scene).
+/// from there, carrying on through the rest of the play.
 struct ScenesSheet: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -82,7 +82,7 @@ struct ScenesSheet: View {
                     }
                     .buttonStyle(.plain)
                     Button {
-                        engine.start(scriptID: script.id, from: mark.blockID, range: script.range(of: placed))
+                        engine.start(scriptID: script.id, from: mark.blockID)
                         dismiss()
                     } label: {
                         Image(systemName: "play.circle.fill")
@@ -90,7 +90,7 @@ struct ScenesSheet: View {
                             .foregroundStyle(Theme.go)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Rehearse from \(mark.name) to the end of its scene")
+                    .accessibilityLabel("Rehearse from \(mark.name)")
                 }
                 .swipeActions {
                     Button("Remove", systemImage: "trash", role: .destructive) {
@@ -153,7 +153,7 @@ struct ScenesSheet: View {
             }
             .buttonStyle(.plain)
             Button {
-                engine.start(scriptID: script.id, from: script.blocks[scene.range].first?.id, range: scene.range)
+                engine.start(scriptID: script.id, from: script.blocks[scene.range].first?.id)
                 dismiss()
             } label: {
                 Image(systemName: "play.circle.fill")
@@ -161,7 +161,7 @@ struct ScenesSheet: View {
                     .foregroundStyle(Theme.go)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Rehearse just \(title)")
+            .accessibilityLabel("Rehearse from \(title)")
         }
     }
 }

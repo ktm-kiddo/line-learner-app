@@ -429,7 +429,8 @@ final class PhoneModel {
             if openScriptID != scriptID { path = [scriptID] }
             engine.mode = mode
             if let blocks, blocks.clamped(to: script.blocks.indices) == blocks, let first = script.blocks[blocks].first {
-                engine.start(scriptID: scriptID, from: first.id, range: blocks)
+                // Starts at the scene and plays on past its end, rather than stopping there.
+                engine.start(scriptID: scriptID, from: first.id)
             } else if !engine.isActive {
                 engine.resume(scriptID)
             }

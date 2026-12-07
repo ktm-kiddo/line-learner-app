@@ -110,7 +110,7 @@ struct RehearseButtons: View {
         .listRowBackground(RoundedRectangle(cornerRadius: 16).fill(Theme.color(for: script.myRoles.first ?? script.characters.first).gradient)
             .opacity(needsPart || mine == 0 ? 0.45 : 1))
         Button { model.rehearse(script.id, mode: .listen, blocks: blocks) } label: {
-            ActionLabel(title: "Listen", detail: blocks == nil ? "Hear the play" : "Hear the scene", symbol: RehearsalMode.listen.symbol, color: Theme.accent)
+            ActionLabel(title: "Listen", detail: blocks == nil ? "Hear the play" : "Hear it from here", symbol: RehearsalMode.listen.symbol, color: Theme.accent)
         }
         NavigationLink(value: Route.runLines(script.id, blocks: blocks)) {
             ActionLabel(title: "Run Lines", detail: needsPart ? "Choose your part first" : runDetail(mine), symbol: "rectangle.on.rectangle.angled", color: Theme.accent)
@@ -199,7 +199,7 @@ struct ActionLabel: View {
     }
 }
 
-/// The play's scenes: tap one to rehearse just that.
+/// The play's scenes: tap one to rehearse from there.
 struct ScenesScreen: View {
     @Environment(WatchModel.self) private var model
     let scriptID: UUID

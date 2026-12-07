@@ -19,7 +19,7 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   bookmark the line the rehearsal is on; bookmarks are listed above the scenes in the sidebar
   and in the Scenes menu, and ⇧⌥⌘↓ / ⇧⌥⌘↑ go to the next and previous one. On iPhone and
   iPad, touch and hold a line, or use **Bookmark the Current Line** in Scenes; bookmarks sit
-  at the top of Scenes, where ▶ rehearses from one to the end of its scene and a swipe renames
+  at the top of Scenes, where ▶ rehearses from one and a swipe renames
   or removes it. The Watch lists them in Scenes too. A bookmarked line shows a small bookmark,
   a new one is named after its line until you rename it, and bookmarks are saved in the script,
   so they travel with it when it's sent.
@@ -54,6 +54,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **Rehearsing a scene carries on into the next.** ▶ beside a scene or bookmark (in Scenes on
+  iPhone, or on the Watch) starts there and keeps going through the play, instead of stopping
+  when the scene ends.
 - **The lock screen shows a rehearsal like a radio station.** Instead of an empty progress bar
   with no times, the Now Playing controls on iPhone (and the Mac's) show it as live.
 - **Quieter play button, and a line button that shows its setting.** Play / pause on the
