@@ -151,6 +151,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- **iPhone/iPad: scene and bookmark jumps scroll to the line.** Tapping a scene or bookmark moved
+  the rehearsal cursor but the page stayed put if you had scrolled by hand a moment before.
 - **Perform no longer moves on from a line you haven't said.** If the microphone picked up any
   sound as your turn began (the "your turn" chime, a cough, the room), staying silent ended the
   line after a few seconds and the scene carried on without it. Now only words count as having

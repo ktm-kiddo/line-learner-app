@@ -27,6 +27,8 @@ final class PhoneModel {
 
     /// Your lines you've peeked at in Perform mode.
     var revealed: Set<UUID> = []
+    /// A line the script view should scroll to now (a scene or bookmark jump), then clears.
+    var scrollTarget: UUID?
 
     /// An import in progress, for the progress overlay.
     struct Importing: Equatable {
@@ -149,6 +151,12 @@ final class PhoneModel {
         try? (report.joined(separator: "\n") + "\ndone\n").write(to: out, atomically: true, encoding: .utf8)
     }
     #endif
+
+    /// Moves the rehearsal cursor to a line and scrolls the page there, even if you were reading elsewhere.
+    func goTo(_ blockID: UUID, in scriptID: UUID) {
+        engine.jump(to: blockID, in: scriptID)
+        scrollTarget = blockID
+    }
 
     private func scriptChanged(from old: UUID?) {
         if old != nil { engine.shutDown() }

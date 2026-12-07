@@ -66,7 +66,7 @@ struct ScenesSheet: View {
                 let mark = placed.bookmark
                 HStack(spacing: 12) {
                     Button {
-                        engine.jump(to: mark.blockID, in: script.id)
+                        model.goTo(mark.blockID, in: script.id)
                         dismiss()
                     } label: {
                         Label {
@@ -135,7 +135,7 @@ struct ScenesSheet: View {
         let isHere = engine.scriptID == script.id && engine.currentBlockID.flatMap(script.index(ofBlock:)).map(scene.range.contains) == true
         return HStack(spacing: 12) {
             Button {
-                if let first = script.blocks[scene.range].first { engine.jump(to: first.id, in: script.id) }
+                if let first = script.blocks[scene.range].first { model.goTo(first.id, in: script.id) }
                 dismiss()
             } label: {
                 VStack(alignment: .leading, spacing: 3) {

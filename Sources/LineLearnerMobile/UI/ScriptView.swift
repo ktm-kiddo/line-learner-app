@@ -105,6 +105,13 @@ struct ScriptView: View {
                     guard let id, engine.scriptID == script.id, !reading.isReading else { return }
                     withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
                 }
+                .onChange(of: model.scrollTarget) { _, id in
+                    guard let id else { return }
+                    reading.resumeFollowing()
+                    coasting.stop()
+                    withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                    model.scrollTarget = nil
+                }
                 .task {
                     // Reopen at the line you were on.
                     if let id = engine.currentBlockID, engine.scriptID == script.id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
