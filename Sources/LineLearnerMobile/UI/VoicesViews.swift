@@ -88,7 +88,7 @@ struct CastVoicesSection: View {
     var body: some View {
         if model.voices.hasKokoro {
             Section {
-                ForEach(script.characters.filter(\.isIndividual).sorted { script.lineCount(for: $0.id) > script.lineCount(for: $1.id) }) { role in
+                ForEach(script.castByLines()) { role in
                     NavigationLink {
                         AuditionView(scriptID: script.id, roleID: role.id)
                     } label: {

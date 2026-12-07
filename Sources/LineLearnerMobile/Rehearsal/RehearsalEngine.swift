@@ -64,7 +64,8 @@ final class RehearsalEngine {
         guard AudioSession.listens == (mode == .perform && listener.usesMicrophone) else { return false }
         #endif
         let plan = RehearsalPlanner.steps(for: script, options: options(for: script), blockRange: runRange)
-        let next = plan.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) > current } ?? plan.count
+        let order = script.blockIndices()
+        let next = plan.firstIndex { (order[$0.blockID] ?? 0) > current } ?? plan.count
         steps = plan
         stepIndex = max(0, next - 1)
         nextStepAfterLine = next
@@ -149,10 +150,12 @@ final class RehearsalEngine {
         self.scriptID = scriptID
         steps = RehearsalPlanner.steps(for: script, options: options(for: script), blockRange: range)
         stepIndex = 0
-        if let blockID, let target = script.index(ofBlock: blockID) {
-            stepIndex = steps.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) >= target } ?? steps.count
-        } else if range == nil, let current = resumeFrom, !wasFinished, let target = script.index(ofBlock: current) {
-            stepIndex = steps.firstIndex { (script.index(ofBlock: $0.blockID) ?? 0) >= target } ?? 0
+        // (Positions looked up once: a scan per step is slow on a long play.)
+        let order = script.blockIndices()
+        if let blockID, let target = order[blockID] {
+            stepIndex = steps.firstIndex { (order[$0.blockID] ?? 0) >= target } ?? steps.count
+        } else if range == nil, let current = resumeFrom, !wasFinished, let target = order[current] {
+            stepIndex = steps.firstIndex { (order[$0.blockID] ?? 0) >= target } ?? 0
         }
         guard stepIndex < steps.count else {
             errorMessage = mode == .perform ? "Nothing to rehearse from here." : nil
@@ -168,8 +171,10 @@ final class RehearsalEngine {
     /// Going back to a line means saying it again: it and the lines after it are hidden again
     /// (in memory mode) instead of showing how they went last time.
     private func forgetResults(from blockID: UUID?, in script: Script) {
-        guard !results.isEmpty, let blockID, let start = script.index(ofBlock: blockID) else { return }
-        results = results.filter { (script.index(ofBlock: $0.key) ?? -1) < start }
+        guard !results.isEmpty, let blockID else { return }
+        let order = script.blockIndices()
+        guard let start = order[blockID] else { return }
+        results = results.filter { (order[$0.key] ?? -1) < start }
     }
 
     func togglePlayPause(for scriptID: UUID) {

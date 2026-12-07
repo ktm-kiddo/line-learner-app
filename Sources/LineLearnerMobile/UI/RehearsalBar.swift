@@ -121,7 +121,7 @@ private struct CenterControl: View {
                     .accessibilityLabel("Skip this line")
 
                     Button { engine.requestHint() } label: {
-                        LevelMeter(level: engine.listener.level, bars: 9)
+                        MicLevel()
                             .frame(width: 70, height: 46)
                             .contentShape(Rectangle())
                     }
@@ -169,6 +169,15 @@ private struct CenterControl: View {
             }
         }
         .frame(minWidth: 64)
+    }
+}
+
+/// The microphone's level, in a view of its own: it changes many times a second, and read in
+/// `CenterControl` it redrew the ✕ and ✓ buttons with it, so they were slow to take a tap.
+private struct MicLevel: View {
+    @Environment(PhoneModel.self) private var model
+    var body: some View {
+        LevelMeter(level: model.engine.listener.level, bars: 9)
     }
 }
 

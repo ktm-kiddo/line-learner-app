@@ -111,6 +111,34 @@ public struct Script: Codable, Identifiable, Hashable, Sendable {
     public func lineCount(for characterID: UUID) -> Int {
         blocks.lazy.filter { $0.kind == .dialogue && $0.characterID == characterID }.count
     }
+
+    /// Every character's number of lines, counted in one pass over the script (`lineCount(for:)`
+    /// is a pass each, too slow to call per comparison in a sort).
+    public func lineCounts() -> [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        for block in blocks where block.kind == .dialogue {
+            if let id = block.characterID { counts[id, default: 0] += 1 }
+        }
+        return counts
+    }
+
+    /// The cast as it's listed: the individual characters, most lines first (ties keep the
+    /// script's order).
+    public func castByLines() -> [Role] {
+        let counts = lineCounts()
+        return characters.enumerated()
+            .filter { $0.element.isIndividual }
+            .sorted { a, b in
+                let (ca, cb) = (counts[a.element.id] ?? 0, counts[b.element.id] ?? 0)
+                return ca != cb ? ca > cb : a.offset < b.offset
+            }
+            .map(\.element)
+    }
+
+    /// Each block's position, for looking up many at once (`index(ofBlock:)` scans the script).
+    public func blockIndices() -> [UUID: Int] {
+        Dictionary(blocks.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+    }
 }
 
 // MARK: - Bookmarks

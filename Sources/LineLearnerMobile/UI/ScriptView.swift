@@ -8,12 +8,9 @@ struct ScriptView: View {
     @Environment(PhoneModel.self) private var model
     let scriptID: UUID
     @State private var sheet: Sheet?
-    /// The lines on screen, and the topmost one's index, for the jump-back button.
-    @State private var visibleBlocks: Set<UUID> = []
-    @State private var firstVisibleIndex = 0
-    /// Which way the current line is, once it's been off screen for a moment (not while the page
-    /// is still scrolling to follow it).
-    @State private var jumpEdge: VerticalEdge?
+    /// What's on screen. Kept in an object read only by `FollowAlong`, not in this view's state:
+    /// scrolling changes it constantly, and every change here would redraw the whole page.
+    @State private var onScreen = OnScreen()
     @State private var coasting = CoastingStopper()
     @State private var reading = ReadingClock()
 
@@ -92,47 +89,18 @@ struct ScriptView: View {
                 }
                 .pageBackground(model.theme)
                 .onScrollTargetVisibilityChange(idType: UUID.self) { ids in
-                    visibleBlocks = Set(ids)
-                    firstVisibleIndex = ids.compactMap(script.index(ofBlock:)).min() ?? 0
+                    onScreen.update(ids, in: script)
                 }
                 .onScrollPhaseChange { _, phase in
                     // Only your own scrolling: following the current line is `.animating`.
                     if phase == .interacting || phase == .decelerating || phase == .tracking { reading.userScrolled() }
-                }
-                .onChange(of: engine.currentBlockID) { _, id in
-                    // Follows the rehearsal, unless you're reading somewhere else: then the Current
-                    // Line button brings you back, and following resumes after a while untouched.
-                    guard let id, engine.scriptID == script.id, !reading.isReading else { return }
-                    withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
-                }
-                .onChange(of: model.scrollTarget) { _, id in
-                    guard let id else { return }
-                    reading.resumeFollowing()
-                    coasting.stop()
-                    withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
-                    model.scrollTarget = nil
                 }
                 .task {
                     // Reopen at the line you were on.
                     if let id = engine.currentBlockID, engine.scriptID == script.id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
                 }
 
-                if let jumpEdge, let id = engine.currentBlockID {
-                    CurrentLineButton(edge: jumpEdge) {
-                        // A page still coasting from a flick would carry on past the scroll otherwise.
-                        coasting.stop()
-                        reading.resumeFollowing()
-                        withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
-                    }
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 10)
-                }
-            }
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: jumpEdge)
-            .task(id: offscreenEdge(of: script)) {
-                let edge = offscreenEdge(of: script)
-                if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
-                jumpEdge = edge
+                FollowAlong(script: script, proxy: proxy, onScreen: onScreen, reading: reading, coasting: coasting)
             }
             .safeAreaInset(edge: .bottom) {
                 RehearsalBar(script: script) { sheet = .cast }
@@ -142,14 +110,6 @@ struct ScriptView: View {
         .onChange(of: engine.isActive) { _, active in Screen.keepAwake(active) }
         .onChange(of: engine.mode) { _, _ in model.revealed = [] }
         .onDisappear { Screen.keepAwake(false) }
-    }
-
-    /// Where the current line is if it isn't on screen: above or below.
-    private func offscreenEdge(of script: Script) -> VerticalEdge? {
-        let engine = model.engine
-        guard engine.scriptID == script.id, let id = engine.currentBlockID, !visibleBlocks.isEmpty,
-              !visibleBlocks.contains(id), let index = script.index(ofBlock: id) else { return nil }
-        return index < firstVisibleIndex ? .top : .bottom
     }
 
     private func tap(_ block: Block, in script: Script) {
@@ -168,6 +128,84 @@ struct ScriptView: View {
         } else {
             Label("Your Part", systemImage: "person.crop.circle.badge.questionmark")
         }
+    }
+}
+
+/// The lines on screen and the topmost one's position, as the page scrolls.
+@MainActor @Observable
+final class OnScreen {
+    private(set) var blocks: Set<UUID> = []
+    private(set) var firstIndex = 0
+    /// Each block's position in the script, so a scroll doesn't search it line by line.
+    @ObservationIgnored private var order: [UUID: Int] = [:]
+
+    func update(_ ids: [UUID], in script: Script) {
+        if ids.contains(where: { order[$0] == nil }) { order = script.blockIndices() }
+        let visible = Set(ids)
+        if visible != blocks { blocks = visible }
+        let first = ids.compactMap { order[$0] }.min() ?? 0
+        if first != firstIndex { firstIndex = first }
+    }
+
+    func index(of id: UUID) -> Int? { order[id] }
+}
+
+/// Keeps the page on the line the rehearsal is at, and offers a way back when you've scrolled
+/// away. Its own view, so following along (and the scroll state it reads) redraws only this,
+/// not every line of the page.
+private struct FollowAlong: View {
+    @Environment(PhoneModel.self) private var model
+    let script: Script
+    let proxy: ScrollViewProxy
+    let onScreen: OnScreen
+    let reading: ReadingClock
+    let coasting: CoastingStopper
+    /// Which way the current line is, once it's been off screen for a moment (not while the page
+    /// is still scrolling to follow it).
+    @State private var jumpEdge: VerticalEdge?
+
+    var body: some View {
+        let engine = model.engine
+        let edge = offscreenEdge
+        ZStack(alignment: .bottomTrailing) {
+            Color.clear.allowsHitTesting(false)
+            if let jumpEdge, let id = engine.currentBlockID {
+                CurrentLineButton(edge: jumpEdge) {
+                    // A page still coasting from a flick would carry on past the scroll otherwise.
+                    coasting.stop()
+                    reading.resumeFollowing()
+                    withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                }
+                .padding(.trailing, 16)
+                .padding(.bottom, 10)
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: jumpEdge)
+        .task(id: edge) {
+            if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
+            jumpEdge = edge
+        }
+        .onChange(of: engine.currentBlockID) { _, id in
+            // Follows the rehearsal, unless you're reading somewhere else: then the Current
+            // Line button brings you back, and following resumes after a while untouched.
+            guard let id, engine.scriptID == script.id, !reading.isReading else { return }
+            withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+        }
+        .onChange(of: model.scrollTarget) { _, id in
+            guard let id else { return }
+            reading.resumeFollowing()
+            coasting.stop()
+            withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+            model.scrollTarget = nil
+        }
+    }
+
+    /// Where the current line is if it isn't on screen: above or below.
+    private var offscreenEdge: VerticalEdge? {
+        let engine = model.engine
+        guard engine.scriptID == script.id, let id = engine.currentBlockID, !onScreen.blocks.isEmpty,
+              !onScreen.blocks.contains(id), let index = onScreen.index(of: id) else { return nil }
+        return index < onScreen.firstIndex ? .top : .bottom
     }
 }
 

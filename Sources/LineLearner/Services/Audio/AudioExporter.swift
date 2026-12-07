@@ -189,7 +189,7 @@ enum AudioExporter {
     /// sides, so a two-hander is a clear left/right conversation. The narrator stays centred.
     static func stagePositions(for script: Script) -> [UUID: Float] {
         let spots: [Float] = [-0.35, 0.35, -0.7, 0.7, -0.15, 0.15, -0.55, 0.55]
-        let cast = script.characters.filter(\.isIndividual).sorted { script.lineCount(for: $0.id) > script.lineCount(for: $1.id) }
+        let cast = script.castByLines()
         var positions: [UUID: Float] = [:]
         for (i, role) in cast.enumerated() { positions[role.id] = spots[i % spots.count] }
         return positions

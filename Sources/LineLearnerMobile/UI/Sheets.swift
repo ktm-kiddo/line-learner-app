@@ -221,15 +221,18 @@ struct CastSheet: View {
     var body: some View {
         NavigationStack {
             if let script = model.library.script(scriptID) {
+                // Counted once: a count per row (and per comparison in the sort) went through the
+                // whole play each time, and made every tap here slow on a long one.
+                let counts = script.lineCounts()
                 List {
                     Section {
-                        ForEach(script.characters.filter(\.isIndividual).sorted { script.lineCount(for: $0.id) > script.lineCount(for: $1.id) }) { role in
+                        ForEach(script.castByLines()) { role in
                             Button { model.toggleMe(role.id, in: scriptID) } label: {
                                 HStack(spacing: 12) {
                                     CharacterAvatar(character: role, size: 34)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(role.displayName).foregroundStyle(.primary)
-                                        Text(counted(script.lineCount(for: role.id), "line")).font(.caption).foregroundStyle(.secondary)
+                                        Text(counted(counts[role.id] ?? 0, "line")).font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     if script.myCharacterIDs.contains(role.id) {

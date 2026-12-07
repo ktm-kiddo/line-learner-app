@@ -34,10 +34,11 @@ struct CastInspector: View {
 
     private var sortedCast: [Role] {
         // A line said together belongs to its speakers: the group behind it isn't a character.
-        script.characters.filter { $0.groupMemberIDs.isEmpty }.sorted {
+        let counts = script.lineCounts()
+        return script.characters.filter { $0.groupMemberIDs.isEmpty }.sorted {
             let a = script.myCharacterIDs.contains($0.id), b = script.myCharacterIDs.contains($1.id)
             if a != b { return a }
-            return script.lineCount(for: $0.id) > script.lineCount(for: $1.id)
+            return (counts[$0.id] ?? 0) > (counts[$1.id] ?? 0)
         }
     }
 

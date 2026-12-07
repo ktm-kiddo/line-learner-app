@@ -391,9 +391,10 @@ final class Voices {
             guard let role = script.character(id) else { return [] }
             guard !role.isIndividual else { return [kokoroVoice(for: role, in: script)].compactMap { $0 } }
             // An ensemble line: up to three of its people together, without the parts you play.
+            let counts = role.isChorus ? script.lineCounts() : [:]
             let members = role.isChorus
                 ? script.characters.filter { $0.isIndividual && !script.myCharacterIDs.contains($0.id) }
-                    .sorted { script.lineCount(for: $0.id) > script.lineCount(for: $1.id) }
+                    .sorted { (counts[$0.id] ?? 0) > (counts[$1.id] ?? 0) }
                 : role.groupMemberIDs.compactMap { script.character($0) }.filter { !script.myCharacterIDs.contains($0.id) }
             let voices = members.prefix(3).compactMap { kokoroVoice(for: $0, in: script) }
             return voices.isEmpty ? [kokoroVoice(narratorOf: script)].compactMap { $0 } : voices

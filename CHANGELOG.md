@@ -156,6 +156,13 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- **iPhone/iPad: taps answer straight away.** Choosing who you play in Cast was slow on a long
+  play: the list recounted every character's lines through the whole script for each step of
+  sorting it, on every tap. Scrolling the script redrew every line on the page and searched the
+  play for each one on screen, which kept the rehearsal buttons waiting; the microphone's level
+  redrew ✕ and ✓ many times a second; and the library measured its audio folder each time it
+  was drawn. Starting or jumping in a rehearsal (on the Mac too) no longer searches the play
+  once per step of the plan.
 - **iPhone/iPad: scene and bookmark jumps scroll to the line.** Tapping a scene or bookmark moved
   the rehearsal cursor but the page stayed put if you had scrolled by hand a moment before.
 - **Perform no longer moves on from a line you haven't said.** If the microphone picked up any

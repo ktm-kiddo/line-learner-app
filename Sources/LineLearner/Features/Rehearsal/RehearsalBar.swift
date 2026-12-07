@@ -127,7 +127,7 @@ private struct CenterControl: View {
                     .help("Skip this line (Esc)")
 
                     Button { engine.requestHint() } label: {
-                        LevelMeter(level: engine.listener.level, bars: 9)
+                        MicLevel()
                             .frame(width: 70)
                     }
                     .buttonStyle(.plain)
@@ -181,6 +181,15 @@ private struct CenterControl: View {
 // MARK: - Side controls
 
 /// On to your next line, from a couple of lines before it so you hear your cue.
+/// The microphone's level, in a view of its own: it changes many times a second, and read in
+/// `CenterControl` it redrew the buttons around it with it.
+private struct MicLevel: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        LevelMeter(level: model.engine.listener.level, bars: 9)
+    }
+}
+
 private struct SkipToMyLineButton: View {
     @Environment(AppModel.self) private var model
     let script: Script

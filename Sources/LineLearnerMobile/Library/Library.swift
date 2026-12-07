@@ -107,10 +107,14 @@ final class Library {
 
     /// Bytes of audio on this phone.
     var audioBytes: Int64 {
-        _ = audioVersion
+        // Measured once per change of the audio, not each time the library redraws.
+        if let measured = measuredAudio, measured.version == audioVersion { return measured.bytes }
         let files = (try? FileManager.default.contentsOfDirectory(at: audioDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        let bytes = files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        measuredAudio = (audioVersion, bytes)
+        return bytes
     }
+    @ObservationIgnored private var measuredAudio: (version: Int, bytes: Int64)?
 
     /// Deletes clips no script refers to any more: left by a deleted script, or by an older copy
     /// of one that was shared again.
