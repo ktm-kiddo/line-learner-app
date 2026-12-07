@@ -54,6 +54,7 @@ struct ScenesSheet: View {
                 }
                 Button("Cancel", role: .cancel) { renaming = nil }
             }
+            .selectsAllWhenEditing(renaming != nil)
         }
         .balancedSideInsets()
         .presentationDetents([.medium, .large])
@@ -392,6 +393,21 @@ struct SettingsSheet: View {
         .onChange(of: model.path) { dismiss() }
         .onChange(of: settings.readStageDirections) { model.engine.replan() }
         .onChange(of: settings.readSceneHeadings) { model.engine.replan() }
+    }
+}
+extension View {
+    /// Selects the whole text of a field as you start editing it, so a name can be typed over at
+    /// once. For an alert's text field, which SwiftUI gives no selection to set.
+    @ViewBuilder func selectsAllWhenEditing(_ active: Bool) -> some View {
+        #if os(iOS)
+        onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard active, let field = note.object as? UITextField else { return }
+            // After UIKit has placed the caret, or it replaces the selection.
+            DispatchQueue.main.async { field.selectAll(nil) }
+        }
+        #else
+        self
+        #endif
     }
 }
 #endif

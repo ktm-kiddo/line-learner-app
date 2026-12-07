@@ -58,6 +58,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **Renaming a bookmark** (iPhone/iPad) selects its whole name, so you can type straight over it.
+
 - **Reopening a script** (iPhone/iPad) scrolls to the line you were on, where Play starts.
   It often opened at the top of the play instead: the page wasn't laid out yet when it tried.
 
