@@ -58,6 +58,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **The "show my lines as" menu** (all devices but the watch) pictures each choice (Full Text,
+  First Letters, Blurred, Hidden) with the same little drawing as the button that opens it,
+  instead of unrelated symbols, and no longer carries a line of explanation above the choices.
+
 - **Renaming a bookmark** (iPhone/iPad) selects its whole name, so you can type straight over it.
 
 - **Reopening a script** (iPhone/iPad) scrolls to the line you were on, where Play starts.

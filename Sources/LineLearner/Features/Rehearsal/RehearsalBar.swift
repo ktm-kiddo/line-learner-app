@@ -295,10 +295,12 @@ private struct MemoryMenu: View {
         @Bindable var settings = model.settings
         Menu {
             Picker("Show my lines as", selection: $settings.memoryLevel) {
-                ForEach(MemoryLevel.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                ForEach(MemoryLevel.allCases) { level in
+                    Label { Text(level.label) } icon: { MemoryLevelGlyph.image(level, size: 16) }.tag(level)
+                }
             }
             .pickerStyle(.inline)
-            Text("Applies in Perform mode. Click a hidden line to peek.")
+            .labelsHidden()
         } label: {
             MemoryLevelGlyph(level: settings.memoryLevel)
                 .frame(width: 40, height: 40)

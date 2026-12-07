@@ -236,9 +236,10 @@ private struct MemoryMenu: View {
         let hiding = settings.memoryLevel != .full
         Menu {
             Picker("Show my lines as", selection: $settings.memoryLevel) {
-                ForEach(MemoryLevel.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                ForEach(MemoryLevel.allCases) { level in
+                    Label { Text(level.label) } icon: { MemoryLevelGlyph.image(level) }.tag(level)
+                }
             }
-            Text("In Perform mode. Tap your line to peek.")
         } label: {
             MemoryLevelGlyph(level: settings.memoryLevel, size: 22)
                 .frame(width: 46, height: 46)

@@ -15,6 +15,16 @@ struct MemoryLevelGlyph: View {
             .accessibilityHidden(true)
     }
 
+    /// The glyph as an image, for a menu item: menus show only images, not views, and this one
+    /// matches the button the menu opens from. Tinted like a symbol.
+    static func image(_ level: MemoryLevel, size: CGFloat = 20) -> Image {
+        let renderer = ImageRenderer(content: MemoryLevelGlyph(level: level, size: size).foregroundStyle(.black).padding(size * 0.1))
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        guard let image = renderer.nsImage else { return Image(systemName: level.symbol) }
+        image.isTemplate = true
+        return Image(nsImage: image)
+    }
+
     private nonisolated struct Rows: Shape {
         let level: MemoryLevel
 
