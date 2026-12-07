@@ -31,6 +31,15 @@ struct LibraryView: View {
                 .contextMenu {
                     Button(role: .destructive) { deleting = script } label: { Label("Delete", systemImage: "trash") }
                 }
+                // On the row, so the question points at the script it's about (on the whole list
+                // it floated mid-screen, over the title).
+                .confirmationDialog("Delete “\(script.title)”?",
+                                    isPresented: Binding(get: { deleting?.id == script.id }, set: { if !$0 { deleting = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) { model.delete(script.id) }
+                } message: {
+                    Text("The script and its audio are removed from this \(Screen.deviceName). A copy on your Mac stays there.")
+                }
                 .listRowBackground(model.theme.card)
             }
             if !scripts.isEmpty {
@@ -42,8 +51,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .scrollContentBackground(model.theme.page == nil ? .automatic : .hidden)
-        .pageBackground(model.theme)
+        .themedList(model.theme)
         .overlay {
             if scripts.isEmpty {
                 ContentUnavailableView {
@@ -66,12 +74,6 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $showingSettings) {
             SettingsSheet().themed(model.theme)
-        }
-        .confirmationDialog("Delete “\(deleting?.title ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { script in
-            Button("Delete", role: .destructive) { model.delete(script.id) }
-        } message: { _ in
-            Text("The script and its audio are removed from this \(Screen.deviceName). A copy on your Mac stays there.")
         }
     }
 }

@@ -9,22 +9,26 @@ struct ThemesView: View {
     var body: some View {
         @Bindable var settings = model.settings
         Form {
-            Section {
-                Picker("Appearance", selection: $settings.appearance) {
-                    ForEach(AppTheme.Appearance.allCases) { Text($0.title).tag($0) }
+            Group {
+                Section {
+                    Picker("Appearance", selection: $settings.appearance) {
+                        ForEach(AppTheme.Appearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text("Every theme comes in light and dark. System follows your \(Screen.deviceName).")
                 }
-                .pickerStyle(.segmented)
-            } footer: {
-                Text("Every theme comes in light and dark. System follows your \(Screen.deviceName).")
-            }
-            Section {
-                ForEach(AppTheme.allCases) { theme in
-                    row(theme)
+                Section {
+                    ForEach(AppTheme.allCases) { theme in
+                        row(theme)
+                    }
+                } footer: {
+                    Text("Themes change the colours and type, nothing else.")
                 }
-            } footer: {
-                Text("Themes change the colours and type, nothing else.")
             }
+            .listRowBackground(model.theme.card)
         }
+        .themedList(model.theme)
         // Above the list, so a change shows straight away: the page itself is under this sheet.
         .safeAreaInset(edge: .top, spacing: 0) {
             ThemePreview(theme: model.theme)

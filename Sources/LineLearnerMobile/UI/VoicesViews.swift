@@ -145,30 +145,34 @@ struct AuditionView: View {
             let current = role.map { model.voices.kokoroVoice(for: $0, in: script) } ?? model.voices.kokoroVoice(narratorOf: script)
             let line = line(in: script)
             List {
-                Section {
-                    Text("“\(line)”")
-                        .font(.callout.italic())
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("Reading")
-                }
-                Section {
-                    ForEach(candidates(in: script, current: current), id: \.voiceID) { voice in
-                        row(voice, isCast: voice.voiceID == current?.voiceID, line: line)
-                    }
-                } header: {
-                    Text(showingAll ? "All Voices" : "Suggested")
-                } footer: {
-                    if let role, !showingAll, !role.descriptor.isEmpty {
-                        Text("Chosen for: \(role.descriptor).")
-                    }
-                }
-                if !showingAll {
+                Group {
                     Section {
-                        Button("Show All 28 Voices") { withAnimation { showingAll = true } }
+                        Text("“\(line)”")
+                            .font(.callout.italic())
+                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("Reading")
+                    }
+                    Section {
+                        ForEach(candidates(in: script, current: current), id: \.voiceID) { voice in
+                            row(voice, isCast: voice.voiceID == current?.voiceID, line: line)
+                        }
+                    } header: {
+                        Text(showingAll ? "All Voices" : "Suggested")
+                    } footer: {
+                        if let role, !showingAll, !role.descriptor.isEmpty {
+                            Text("Chosen for: \(role.descriptor).")
+                        }
+                    }
+                    if !showingAll {
+                        Section {
+                            Button("Show All 28 Voices") { withAnimation { showingAll = true } }
+                        }
                     }
                 }
+                .listRowBackground(model.theme.card)
             }
+            .themedList(model.theme)
             .navigationTitle(role?.displayName ?? "Narrator")
             .inlineTitle()
             .onDisappear { model.stopAudition() }

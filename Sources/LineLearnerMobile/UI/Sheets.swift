@@ -19,24 +19,28 @@ struct ScenesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                bookmarks
-                let acts = script.acts
-                if acts.isEmpty {
-                    ForEach(script.scenes) { scene in row(scene, title: scene.title) }
-                } else {
-                    ForEach(acts) { act in
-                        if act.scenes.isEmpty {
-                            row(act.asScene, title: act.title)
-                        } else {
-                            Section {
-                                ForEach(act.scenes) { scene in row(scene, title: ActHeading.sceneTitle(scene.title)) }
-                            } header: {
-                                Text(act.title)
+                Group {
+                    bookmarks
+                    let acts = script.acts
+                    if acts.isEmpty {
+                        ForEach(script.scenes) { scene in row(scene, title: scene.title) }
+                    } else {
+                        ForEach(acts) { act in
+                            if act.scenes.isEmpty {
+                                row(act.asScene, title: act.title)
+                            } else {
+                                Section {
+                                    ForEach(act.scenes) { scene in row(scene, title: ActHeading.sceneTitle(scene.title)) }
+                                } header: {
+                                    Text(act.title)
+                                }
                             }
                         }
                     }
                 }
+                .listRowBackground(model.theme.card)
             }
+            .themedList(model.theme)
             .navigationTitle("Scenes")
             .inlineTitle()
             .toolbar {
@@ -225,36 +229,40 @@ struct CastSheet: View {
                 // whole play each time, and made every tap here slow on a long one.
                 let counts = script.lineCounts()
                 List {
-                    Section {
-                        ForEach(script.castByLines()) { role in
-                            Button { model.toggleMe(role.id, in: scriptID) } label: {
-                                HStack(spacing: 12) {
-                                    CharacterAvatar(character: role, size: 34)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(role.displayName).foregroundStyle(.primary)
-                                        Text(counted(counts[role.id] ?? 0, "line")).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if script.myCharacterIDs.contains(role.id) {
-                                        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.color(for: role))
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } header: {
-                        Text("I'm playing…")
-                    } footer: {
-                        Text("In Perform mode the cast reads everyone else's lines and waits for you to say yours. Choose more than one if you double up.")
-                    }
-                    if !script.myCharacterIDs.isEmpty {
+                    Group {
                         Section {
-                            Button("Nobody — Just Listen") { model.playNobody(in: scriptID) }
+                            ForEach(script.castByLines()) { role in
+                                Button { model.toggleMe(role.id, in: scriptID) } label: {
+                                    HStack(spacing: 12) {
+                                        CharacterAvatar(character: role, size: 34)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(role.displayName).foregroundStyle(.primary)
+                                            Text(counted(counts[role.id] ?? 0, "line")).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if script.myCharacterIDs.contains(role.id) {
+                                            Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.color(for: role))
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        } header: {
+                            Text("I'm playing…")
+                        } footer: {
+                            Text("In Perform mode the cast reads everyone else's lines and waits for you to say yours. Choose more than one if you double up.")
                         }
+                        if !script.myCharacterIDs.isEmpty {
+                            Section {
+                                Button("Nobody — Just Listen") { model.playNobody(in: scriptID) }
+                            }
+                        }
+                        CastVoicesSection(script: script)
                     }
-                    CastVoicesSection(script: script)
+                    .listRowBackground(model.theme.card)
                 }
+                .themedList(model.theme)
                 .navigationTitle("Cast")
                 .inlineTitle()
                 .toolbar {
@@ -281,92 +289,96 @@ struct SettingsSheet: View {
         @Bindable var engine = model.engine
         NavigationStack {
             Form {
-                // Opened from the library, there's no rehearsal yet.
-                if model.openScriptID != nil {
-                    Section("This Rehearsal") {
-                        Toggle(isOn: $engine.cueDrill) {
-                            Text("Cue Drill")
-                            Text("In Perform, hear only the end of the line before each of yours.")
-                        }
-                        Toggle(isOn: $engine.silenceMyLines) {
-                            Text("Leave Gaps for My Lines")
-                            Text("In Listen, your lines are silent so you can say them along.")
-                        }
-                    }
-                }
-                if let scriptID = model.openScriptID {
-                    PrepareScriptSection(scriptID: scriptID)
-                }
-                Section {
-                    Picker("Pacing", selection: $settings.pacing) {
-                        ForEach(Pacing.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("Pacing")
-                } footer: {
-                    Text(settings.pacing.summary)
-                }
-                Section("When I Get a Line Wrong") {
-                    Picker("When I Get a Line Wrong", selection: $settings.mistakeHelp) {
-                        ForEach(MistakeHelp.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-                Section("Perform") {
-                    Toggle(isOn: $settings.promptWhenStuck) {
-                        Text("Prompt Me When I'm Stuck")
-                        Text("Shows your next few words after a few seconds of silence. Saying “Line!” always does.")
-                    }
-                    Toggle("Chime When It's My Turn", isOn: $settings.playChime)
-                }
-                Section {
-                    Toggle("Stage Directions", isOn: $settings.readStageDirections)
-                    Toggle("Scene Headings", isOn: $settings.readSceneHeadings)
-                } header: {
-                    Text("Read Aloud")
-                } footer: {
-                    Text("What's read aloud besides the lines.")
-                }
-                Section("Voices") {
-                    VoicesDownloadRow(canDelete: true)
-                }
-                Section("Script Text Size") {
-                    HStack(spacing: 12) {
-                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
-                        Slider(value: $settings.textScale, in: 0.8...1.5, step: 0.05)
-                            .accessibilityLabel("Script text size")
-                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
-                    }
-                }
-                Section {
-                    Button { showTutorial = true } label: {
-                        Label {
-                            Text("How Greenroom Works").foregroundStyle(.primary)
-                        } icon: {
-                            Image(systemName: "questionmark.circle").foregroundStyle(.tint)
+                Group {
+                    // Opened from the library, there's no rehearsal yet.
+                    if model.openScriptID != nil {
+                        Section("This Rehearsal") {
+                            Toggle(isOn: $engine.cueDrill) {
+                                Text("Cue Drill")
+                                Text("In Perform, hear only the end of the line before each of yours.")
+                            }
+                            Toggle(isOn: $engine.silenceMyLines) {
+                                Text("Leave Gaps for My Lines")
+                                Text("In Listen, your lines are silent so you can say them along.")
+                            }
                         }
                     }
-                    NavigationLink { PrivacyView() } label: {
-                        Label {
-                            Text("Privacy")
-                        } icon: {
-                            Image(systemName: "hand.raised").foregroundStyle(.tint)
+                    if let scriptID = model.openScriptID {
+                        PrepareScriptSection(scriptID: scriptID)
+                    }
+                    Section {
+                        Picker("Pacing", selection: $settings.pacing) {
+                            ForEach(Pacing.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Pacing")
+                    } footer: {
+                        Text(settings.pacing.summary)
+                    }
+                    Section("When I Get a Line Wrong") {
+                        Picker("When I Get a Line Wrong", selection: $settings.mistakeHelp) {
+                            ForEach(MistakeHelp.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    }
+                    Section("Perform") {
+                        Toggle(isOn: $settings.promptWhenStuck) {
+                            Text("Prompt Me When I'm Stuck")
+                            Text("Shows your next few words after a few seconds of silence. Saying “Line!” always does.")
+                        }
+                        Toggle("Chime When It's My Turn", isOn: $settings.playChime)
+                    }
+                    Section {
+                        Toggle("Stage Directions", isOn: $settings.readStageDirections)
+                        Toggle("Scene Headings", isOn: $settings.readSceneHeadings)
+                    } header: {
+                        Text("Read Aloud")
+                    } footer: {
+                        Text("What's read aloud besides the lines.")
+                    }
+                    Section("Voices") {
+                        VoicesDownloadRow(canDelete: true)
+                    }
+                    Section("Script Text Size") {
+                        HStack(spacing: 12) {
+                            Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
+                            Slider(value: $settings.textScale, in: 0.8...1.5, step: 0.05)
+                                .accessibilityLabel("Script text size")
+                            Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
+                        }
+                    }
+                    Section {
+                        Button { showTutorial = true } label: {
+                            Label {
+                                Text("How Greenroom Works").foregroundStyle(.primary)
+                            } icon: {
+                                Image(systemName: "questionmark.circle").foregroundStyle(.tint)
+                            }
+                        }
+                        NavigationLink { PrivacyView() } label: {
+                            Label {
+                                Text("Privacy")
+                            } icon: {
+                                Image(systemName: "hand.raised").foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                    // Looks: apart from how rehearsals run, so last.
+                    Section {
+                        NavigationLink { ThemesView() } label: {
+                            Label {
+                                LabeledContent("Theme", value: model.theme.title)
+                            } icon: {
+                                Image(systemName: "paintpalette").foregroundStyle(.tint)
+                            }
                         }
                     }
                 }
-                // Looks: apart from how rehearsals run, so last.
-                Section {
-                    NavigationLink { ThemesView() } label: {
-                        Label {
-                            LabeledContent("Theme", value: model.theme.title)
-                        } icon: {
-                            Image(systemName: "paintpalette").foregroundStyle(.tint)
-                        }
-                    }
-                }
+                .listRowBackground(model.theme.card)
             }
+            .themedList(model.theme)
             .navigationTitle("Settings")
             .inlineTitle()
             .toolbar {

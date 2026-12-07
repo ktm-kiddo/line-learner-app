@@ -87,6 +87,40 @@ extension AppTheme.Appearance {
 }
 
 extension AppTheme {
+    /// Navigation bar titles in the theme's type, as everything under them is (SwiftUI's
+    /// `fontDesign` doesn't reach the bar). For bars made from now on, and the ones already up.
+    @MainActor func applyToNavigationBars() {
+        let design: UIFontDescriptor.SystemDesign? = switch lettering {
+        case .plain: nil
+        case .serif: .serif
+        case .monospaced: .monospaced
+        case .rounded: .rounded
+        }
+        func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont? {
+            guard let design else { return nil }
+            let base = UIFont.preferredFont(forTextStyle: style)
+            let weighted = base.fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
+            return (weighted.withDesign(design)).map { UIFont(descriptor: $0, size: base.pointSize) }
+        }
+        let title = font(.headline, .semibold).map { [NSAttributedString.Key.font: $0] }
+        let large = font(.largeTitle, .bold).map { [NSAttributedString.Key.font: $0] }
+        let appearance = UINavigationBar.appearance()
+        appearance.titleTextAttributes = title
+        appearance.largeTitleTextAttributes = large
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { Self.setFonts(in: window, title: title, large: large) }
+        }
+    }
+
+    @MainActor private static func setFonts(in view: UIView, title: [NSAttributedString.Key: Any]?, large: [NSAttributedString.Key: Any]?) {
+        if let bar = view as? UINavigationBar {
+            bar.titleTextAttributes = title
+            bar.largeTitleTextAttributes = large
+            return
+        }
+        for subview in view.subviews { setFonts(in: subview, title: title, large: large) }
+    }
+
     /// The phone's own light or dark, whatever the theme has set on the windows.
     @MainActor static var phoneColorScheme: ColorScheme {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.screen
@@ -100,6 +134,13 @@ extension View {
     /// along with the theme while it's open.
     func themed(_ theme: AppTheme) -> some View {
         tint(theme.tint).fontDesign(theme.fontDesign)
+    }
+
+    /// A list or form on the theme's page, as the library is, so a sheet looks like the screen
+    /// it came from (and the cream of a theme doesn't give way to the system's grey). Its rows
+    /// take `listRowBackground(theme.card)`.
+    func themedList(_ theme: AppTheme) -> some View {
+        scrollContentBackground(theme.page == nil ? .automatic : .hidden).pageBackground(theme)
     }
 
     /// The theme's page colour behind a screen, out to the edges.

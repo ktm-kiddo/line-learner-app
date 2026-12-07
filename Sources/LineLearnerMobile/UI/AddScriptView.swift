@@ -77,49 +77,53 @@ struct AddScriptView: View {
 
     private var choose: some View {
         Form {
-            Section {
-                // Plain, so only the icons take the tint and the names read as text.
-                Group {
-                    Button { choosingFile = true } label: {
-                        Choice(symbol: "doc.badge.plus", title: "Choose a File", detail: "PDF, Final Draft, Fountain, RTF or text")
-                    }
-                    #if os(iOS)
-                    if VNDocumentCameraViewController.isSupported {
-                        Button { scanning = true } label: {
-                            Choice(symbol: "doc.viewfinder", title: "Scan Pages", detail: "Point the camera at a paper script")
+            Group {
+                Section {
+                    // Plain, so only the icons take the tint and the names read as text.
+                    Group {
+                        Button { choosingFile = true } label: {
+                            Choice(symbol: "doc.badge.plus", title: "Choose a File", detail: "PDF, Final Draft, Fountain, RTF or text")
+                        }
+                        #if os(iOS)
+                        if VNDocumentCameraViewController.isSupported {
+                            Button { scanning = true } label: {
+                                Choice(symbol: "doc.viewfinder", title: "Scan Pages", detail: "Point the camera at a paper script")
+                            }
+                        }
+                        #endif
+                        PhotosPicker(selection: $photos, maxSelectionCount: 60, matching: .images) {
+                            Choice(symbol: "photo.on.rectangle", title: "Photos of Pages", detail: "Pages you've already photographed, in order")
+                        }
+                        Button { editing = true } label: {
+                            Choice(symbol: "doc.on.clipboard", title: "Paste or Type Text", detail: "From an email, a website or a document")
                         }
                     }
-                    #endif
-                    PhotosPicker(selection: $photos, maxSelectionCount: 60, matching: .images) {
-                        Choice(symbol: "photo.on.rectangle", title: "Photos of Pages", detail: "Pages you've already photographed, in order")
-                    }
-                    Button { editing = true } label: {
-                        Choice(symbol: "doc.on.clipboard", title: "Paste or Type Text", detail: "From an email, a website or a document")
+                    .buttonStyle(.plain)
+                } footer: {
+                    Text("Everything is read on this \(Screen.deviceName). Word documents: save them as a PDF first.")
+                }
+                if let error {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     }
                 }
-                .buttonStyle(.plain)
-            } footer: {
-                Text("Everything is read on this \(Screen.deviceName). Word documents: save them as a PDF first.")
-            }
-            if let error {
                 Section {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Messy script, or a hard-to-read scan?", systemImage: "sparkles")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Copy this prompt into ChatGPT, Claude or Gemini along with your script, then paste the reply here.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        promptButton
+                    }
+                    .padding(.vertical, 4)
+                } footer: {
+                    Text("Greenroom on a Mac can also make the cast's voices with AI voice models and share the script here with them.")
                 }
             }
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Messy script, or a hard-to-read scan?", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Copy this prompt into ChatGPT, Claude or Gemini along with your script, then paste the reply here.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    promptButton
-                }
-                .padding(.vertical, 4)
-            } footer: {
-                Text("Greenroom on a Mac can also make the cast's voices with AI voice models and share the script here with them.")
-            }
+            .listRowBackground(model.theme.card)
         }
+        .themedList(model.theme)
     }
 
     private var promptButton: some View {
@@ -179,51 +183,55 @@ struct AddScriptView: View {
         let parsed = Script(title: "", characters: r.characters, blocks: r.blocks)
         let lines = r.blocks.filter { $0.kind == .dialogue }.count
         return Form {
-            Section {
-                TextField("Title", text: $title)
-                TextField("Author (optional)", text: $author)
-            }
-            Section {
-                LabeledContent("Layout", value: r.format.rawValue)
-                LabeledContent("Found", value: [counted(r.characters.filter(\.isIndividual).count, "character"), counted(lines, "line"),
-                                                counted(max(1, parsed.sceneCount), "scene")].joined(separator: " · "))
-                if !r.characters.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(r.characters.filter(\.isIndividual)) { role in
-                                Text(role.displayName)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .foregroundStyle(Theme.color(for: role))
-                                    .background(Capsule().fill(Theme.color(for: role).opacity(0.14)))
+            Group {
+                Section {
+                    TextField("Title", text: $title)
+                    TextField("Author (optional)", text: $author)
+                }
+                Section {
+                    LabeledContent("Layout", value: r.format.rawValue)
+                    LabeledContent("Found", value: [counted(r.characters.filter(\.isIndividual).count, "character"), counted(lines, "line"),
+                                                    counted(max(1, parsed.sceneCount), "scene")].joined(separator: " · "))
+                    if !r.characters.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(r.characters.filter(\.isIndividual)) { role in
+                                    Text(role.displayName)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 8).padding(.vertical, 4)
+                                        .foregroundStyle(Theme.color(for: role))
+                                        .background(Capsule().fill(Theme.color(for: role).opacity(0.14)))
+                                }
                             }
                         }
                     }
+                } header: {
+                    Text("What Greenroom Found")
+                } footer: {
+                    if r.uncertainBlockCount > 0 {
+                        Text("\(counted(r.uncertainBlockCount, "part")) of it may not be laid out right (marked below). You can edit the text, or have a chatbot tidy it up first.")
+                    } else if lines == 0 {
+                        Text("No one's lines were found. Edit the text so each line starts with who says it, like “HAMLET: To be…”.")
+                    }
                 }
-            } header: {
-                Text("What Greenroom Found")
-            } footer: {
-                if r.uncertainBlockCount > 0 {
-                    Text("\(counted(r.uncertainBlockCount, "part")) of it may not be laid out right (marked below). You can edit the text, or have a chatbot tidy it up first.")
-                } else if lines == 0 {
-                    Text("No one's lines were found. Edit the text so each line starts with who says it, like “HAMLET: To be…”.")
+                Section {
+                    ForEach(r.blocks.prefix(80)) { block in
+                        PreviewRow(block: block, role: r.characters.first { $0.id == block.characterID })
+                    }
+                    if r.blocks.count > 80 {
+                        Text("…and \(r.blocks.count - 80) more").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Preview")
+                }
+                Section {
+                    Button("Edit the Text", systemImage: "pencil") { editing = true }
+                    if r.uncertainBlockCount > 0 { promptButton }
                 }
             }
-            Section {
-                ForEach(r.blocks.prefix(80)) { block in
-                    PreviewRow(block: block, role: r.characters.first { $0.id == block.characterID })
-                }
-                if r.blocks.count > 80 {
-                    Text("…and \(r.blocks.count - 80) more").font(.footnote).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Preview")
-            }
-            Section {
-                Button("Edit the Text", systemImage: "pencil") { editing = true }
-                if r.uncertainBlockCount > 0 { promptButton }
-            }
+            .listRowBackground(model.theme.card)
         }
+        .themedList(model.theme)
     }
 
     // MARK: Reading

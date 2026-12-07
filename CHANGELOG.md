@@ -156,6 +156,12 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Fixed
 
+- **iPhone/iPad: sheets wear the theme.** Settings, Cast, Scenes, Add a Script, Theme, Voices
+  and Privacy were on the system's grey, so opening How Greenroom Works from Settings jumped
+  from grey to the theme's cream. They now sit on the theme's page colour with its card-coloured
+  rows, as the library does. Screen titles ("Settings", "Greenroom") take the theme's type
+  too, instead of the system font beside a serif Done. Deleting a script asks from the script's
+  own row, rather than from a box floating over the title and the + button.
 - **iPhone/iPad: taps answer straight away.** Choosing who you play in Cast was slow on a long
   play: the list recounted every character's lines through the whole script for each step of
   sorting it, on every tap. Scrolling the script redrew every line on the page and searched the

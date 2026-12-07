@@ -4,6 +4,7 @@ import SwiftUI
 /// Greenroom's privacy policy, from Settings. The same as PRIVACY.md at the top of the repository
 /// (the one App Store Connect links to): keep the two in step.
 struct PrivacyView: View {
+    @Environment(PhoneModel.self) private var model
     private static let sections: [(title: String, body: String)] = [
         ("Nothing is collected",
          "Greenroom has no accounts, no analytics and no ads, and doesn't track you. Nothing you add to it is sent to us or anyone else."),
@@ -21,12 +22,16 @@ struct PrivacyView: View {
 
     var body: some View {
         Form {
-            ForEach(Self.sections, id: \.title) { section in
-                Section(section.title) {
-                    Text(section.body)
+            Group {
+                ForEach(Self.sections, id: \.title) { section in
+                    Section(section.title) {
+                        Text(section.body)
+                    }
                 }
             }
+            .listRowBackground(model.theme.card)
         }
+        .themedList(model.theme)
         .navigationTitle("Privacy")
         .inlineTitle()
     }
