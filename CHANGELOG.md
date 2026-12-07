@@ -54,6 +54,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **The lock screen shows a rehearsal like a radio station.** Instead of an empty progress bar
+  with no times, the Now Playing controls on iPhone (and the Mac's) show it as live.
 - **Quieter play button, and a line button that shows its setting.** Play / pause on the
   rehearsal bar is a pale green circle with a green symbol instead of a glowing gradient (Mac,
   iPhone; the Watch remote's play button is tinted the same way). The button beside it, which

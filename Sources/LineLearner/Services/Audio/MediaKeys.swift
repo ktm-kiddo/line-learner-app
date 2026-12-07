@@ -119,6 +119,9 @@ final class MediaKeys {
             MPMediaItemPropertyArtist: speakerName(engine.speaker, in: script) ?? "Greenroom",
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            // A rehearsal has no running time, so show it as a live stream, like a radio station:
+            // the lock screen draws a "LIVE" bar instead of an empty scrubber with no times.
+            MPNowPlayingInfoPropertyIsLiveStream: true,
         ]
         let progress = engine.progress
         if progress.total > 0 {
