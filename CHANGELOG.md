@@ -48,6 +48,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
   entitlements (microphone, outgoing network, files you choose) and carrying a privacy manifest.
   It sits beside the everyday copy and keeps its own library in a sandbox container, so nothing
   of yours is moved or changed. The everyday copy now carries the privacy manifest too.
+  Given the two certificates and the provisioning profile of a paid Apple Developer account
+  (`LL_SIGN_IDENTITY`, `LL_INSTALLER_IDENTITY`, `LL_PROVISIONING_PROFILE`), the same command
+  also signs it for the store and writes the installer package to upload.
 
 ### Changed
 

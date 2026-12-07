@@ -27,6 +27,9 @@ enum SnapshotRunner {
             defer { try? FileManager.default.removeItem(at: library) }
             let model = AppModel(storeDirectory: library)
 
+            // Signing in to OpenRouter isn't part of the Mac App Store build, and listening for the
+            // browser's return isn't allowed in its sandbox.
+            #if !APP_STORE
             print("Sign-in")
             // The browser's part is played by a request from here, and the code goes nowhere.
             if let callback = try? LoopbackCallback(), let port = try? await callback.start() {
@@ -43,6 +46,7 @@ enum SnapshotRunner {
             } else {
                 check(false, "sign-in listener starts")
             }
+            #endif
 
             print("Voices")
             let voices = await model.voices.loadVoices(AppleSpeechProvider.providerID)
@@ -56,7 +60,13 @@ enum SnapshotRunner {
             print("Siri voices")
             let siri = voices.filter { AppleSpeechProvider.isSiriVoice($0.id) }
             let usingService = siri.contains { SiriAssistantVoices.isSiriAssistantVoice($0.id) }
-            check(siri.count >= 6, "\(siri.count) Siri voices via \(usingService ? "Siri's speech service" : "NSSpeechSynthesizer"): \(siri.map { $0.name.replacingOccurrences(of: "Siri · ", with: "") }.joined(separator: ", "))")
+            // Without Siri's speech service (the Mac App Store build) macOS offers one Siri voice.
+            #if APP_STORE
+            let siriExpected = 1
+            #else
+            let siriExpected = 6
+            #endif
+            check(siri.count >= siriExpected, "\(siri.count) Siri voices via \(usingService ? "Siri's speech service" : "NSSpeechSynthesizer"): \(siri.map { $0.name.replacingOccurrences(of: "Siri · ", with: "") }.joined(separator: ", "))")
             let siriLine = "Just a second, sweetie. Let me finish this email."
             // Four at a time, as Prepare Audio does, to prove the service handles parallel renders.
             await withTaskGroup(of: (VoiceInfo, URL?, String).self) { group in
