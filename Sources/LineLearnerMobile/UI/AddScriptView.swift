@@ -111,10 +111,14 @@ struct AddScriptView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Messy script, or a hard-to-read scan?", systemImage: "sparkles")
                             .font(.subheadline.weight(.semibold))
-                        Text("Copy this prompt into ChatGPT, Claude or Gemini along with your script, then paste the reply here.")
+                        Text("Copy this prompt into ChatGPT, Claude or Gemini along with your script, then paste the reply into Greenroom.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                        promptButton
+                        // Side by side, or one above the other when the text is large.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { promptButton; pasteReplyButton }
+                            VStack(alignment: .leading, spacing: 10) { promptButton; pasteReplyButton }
+                        }
                     }
                     .padding(.vertical, 4)
                 } footer: {
@@ -135,6 +139,13 @@ struct AddScriptView: View {
             Task { try? await Task.sleep(for: .seconds(2)); promptCopied = false }
         }
         .buttonStyle(.bordered)
+    }
+
+    /// Where the chatbot's reply goes: the text editor, with its Paste button. (Not read from the
+    /// clipboard here: that asks permission every time.)
+    private var pasteReplyButton: some View {
+        Button("Paste the Reply", systemImage: "arrow.down.doc") { editing = true }
+        .buttonStyle(.borderedProminent)
     }
 
     private func working(_ status: String) -> some View {

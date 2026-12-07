@@ -14,6 +14,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Paste the Reply** (iPhone/iPad). Under Copy AI Prompt in Add a Script, a button that opens
+  the text box (with its Paste button) for the chatbot's reply. Before, the hint said to paste
+  the reply "here" with nowhere on the screen to paste it.
+
 - **Bookmarks.** Mark any line to jump back to it the way you jump to an act or a scene. On the
   Mac, right-click a line (or use its ••• menu) and choose **Add Bookmark…**, or press ⌘D to
   bookmark the line the rehearsal is on; bookmarks are listed above the scenes in the sidebar
