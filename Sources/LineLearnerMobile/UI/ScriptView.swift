@@ -96,8 +96,14 @@ struct ScriptView: View {
                     if phase == .interacting || phase == .decelerating || phase == .tracking { reading.userScrolled() }
                 }
                 .task {
-                    // Reopen at the line you were on.
-                    if let id = engine.currentBlockID, engine.scriptID == script.id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                    // Reopen at the line you were on. A lazy page isn't laid out yet when it
+                    // appears (and is still sliding in), so one scroll lands at the top or short of
+                    // the line: try again as it settles, unless you've started scrolling yourself.
+                    for delay in [0, 120, 450] {
+                        if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                        guard !Task.isCancelled, !reading.isReading else { return }
+                        if let id = engine.currentBlockID, engine.scriptID == script.id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                    }
                 }
 
                 FollowAlong(script: script, proxy: proxy, onScreen: onScreen, reading: reading, coasting: coasting)

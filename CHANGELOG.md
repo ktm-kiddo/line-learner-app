@@ -58,6 +58,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **Reopening a script** (iPhone/iPad) scrolls to the line you were on, where Play starts.
+  It often opened at the top of the play instead: the page wasn't laid out yet when it tried.
+
 - **Rehearsing a scene carries on into the next.** ▶ beside a scene or bookmark (in Scenes on
   iPhone, or on the Watch) starts there and keeps going through the play, instead of stopping
   when the scene ends.
