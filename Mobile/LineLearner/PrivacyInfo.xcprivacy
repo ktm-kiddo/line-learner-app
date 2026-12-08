@@ -8,6 +8,8 @@ speech stay on the device. It uses these APIs Apple asks a reason for:
   in the app's container).
 - System boot time: systemUptime and mach_absolute_time, for timing between audio events and
   scheduling playback (35F9.1).
+- Disk space: free space, checked before downloading a voice so it can stop early when it won't
+  fit (E174.1).
 -->
 <plist version="1.0">
 <dict>
@@ -41,6 +43,14 @@ speech stay on the device. It uses these APIs Apple asks a reason for:
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
 			</array>
 		</dict>
 	</array>
