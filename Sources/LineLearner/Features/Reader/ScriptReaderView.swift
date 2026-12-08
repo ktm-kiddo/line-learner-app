@@ -72,9 +72,17 @@ struct ScriptReaderView: View {
                 }
                 withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38)) }
             }
-            .onAppear {
-                if let id = engine.currentBlockID, engine.scriptID == script.id {
-                    proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38))
+            .task(id: script.id) {
+                // Open at the line you were on. A lazy page isn't laid out yet when it appears, so
+                // one scroll lands at the top or short of the line: try again as it settles,
+                // unless you've started scrolling yourself (in this script, not the last one).
+                tracker.resumeFollowing()
+                for delay in [0, 100, 200, 350, 500, 800] {
+                    if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                    guard !Task.isCancelled, !tracker.isReading else { return }
+                    if let id = engine.currentBlockID, engine.scriptID == script.id {
+                        proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38))
+                    }
                 }
             }
             .onChange(of: model.scrollTarget) { _, id in

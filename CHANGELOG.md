@@ -73,8 +73,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 - **Renaming a bookmark** (iPhone/iPad) selects its whole name, so you can type straight over it.
 
-- **Reopening a script** (iPhone/iPad) scrolls to the line you were on, where Play starts.
+- **Reopening a script** (Mac, iPhone/iPad) scrolls to the line you were on, where Play starts.
   It often opened at the top of the play instead: the page wasn't laid out yet when it tried.
+  It now keeps trying for longer as the page settles, and the Mac does the same when you
+  switch back to a script.
 
 - **Rehearsing a scene carries on into the next.** ▶ beside a scene or bookmark (in Scenes on
   iPhone, or on the Watch) starts there and keeps going through the play, instead of stopping
