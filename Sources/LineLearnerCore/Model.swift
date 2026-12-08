@@ -24,6 +24,10 @@ public struct Script: Codable, Identifiable, Hashable, Sendable {
     public var sourceText: String
     /// Places the actor marked to come back to, listed beside the scenes. See `orderedBookmarks`.
     public var bookmarks: [Bookmark] = []
+    /// When this copy was last saved, by any change (unlike `updatedAt`, which choosing a part or
+    /// moving through the script leaves alone). iCloud sync keeps the later of two copies. Nil in
+    /// files from before it.
+    public var savedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -515,6 +519,7 @@ extension Script {
         narratorNote = try c.decodeIfPresent(String.self, forKey: .narratorNote) ?? ""
         sourceText = try c.decodeIfPresent(String.self, forKey: .sourceText) ?? ""
         bookmarks = (try? c.decodeIfPresent([Bookmark].self, forKey: .bookmarks)) ?? []
+        savedAt = try? c.decodeIfPresent(Date.self, forKey: .savedAt)
     }
 }
 
