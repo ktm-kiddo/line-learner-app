@@ -331,10 +331,6 @@ private struct TitleHeader: View {
             if !script.author.isEmpty {
                 Text(script.author).font(.title3).foregroundStyle(.secondary)
             }
-            Text("Tap any line to start from there.")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
-                .padding(.top, 4)
         }
         .padding(.horizontal, 18)
         .padding(.top, 12)

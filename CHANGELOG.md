@@ -68,6 +68,8 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **No "Tap any line to start from there."** under a script's title (iPhone/iPad).
+
 - **The library's footer** (iPhone/iPad) is just a small line with how much room the scripts
   and their audio take, in place of a paragraph on adding scripts.
 
