@@ -58,6 +58,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **A tidier library** (iPhone/iPad). Each script shows its title, its author and who you're
+  playing, without the count of acts, scenes and characters.
+
 - **The lock screen shows Greenroom's icon** (iPhone/iPad) between lines, the teal script
   page you see on the home screen, instead of purple theatre masks. Who's speaking still
   shows in their colour.

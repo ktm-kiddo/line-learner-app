@@ -89,10 +89,12 @@ private struct ScriptRow: View {
                 Text(script.title)
                     .font(.headline)
                     .lineLimit(2)
-                Text(details)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if !script.author.isEmpty {
+                    Text(script.author)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 if !mine.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(mine.prefix(3)) { role in
@@ -111,17 +113,6 @@ private struct ScriptRow: View {
                 .accessibilityLabel(hasAudio ? "Read by natural voices" : "Read by this \(Screen.deviceName)'s built-in voices")
         }
         .padding(.vertical, 4)
-    }
-
-    private var details: String {
-        let acts = script.acts.filter(\.isAct).count
-        let parts = [
-            script.author.isEmpty ? nil : script.author,
-            acts > 0 ? counted(acts, "act") : nil,
-            counted(script.sceneCount, "scene"),
-            counted(script.characters.filter(\.isIndividual).count, "character"),
-        ]
-        return parts.compactMap { $0 }.joined(separator: " · ")
     }
 }
 #endif
