@@ -78,9 +78,8 @@ Paste everything from [METADATA.md](METADATA.md):
 2. Choose the **LineLearnerApp** scheme and **Any iOS Device (arm64)** as the destination.
 3. **Signing & Capabilities**: for both `LineLearnerApp` and `LineLearnerWatchApp`, check that
    your team is selected and "Automatically manage signing" is on.
-4. Make the version right: `MARKETING_VERSION` is `0.1.0` in `project.yml`. The App Store version
-   in App Store Connect must match it, so either name the store version **0.1.0** or change
-   `MARKETING_VERSION` (both targets) to `1.0` and run `xcodegen` in `Mobile/`.
+4. The version is **1.0** (`MARKETING_VERSION` in `project.yml`). The App Store version in App
+   Store Connect must match it, so name the store version **1.0**.
 5. **Product → Archive**. When the Organizer opens, select the archive → **Distribute App** →
    **App Store Connect** → **Upload**. Leave the default options on.
 6. Wait 10–30 minutes for "processing". Apple emails you if something's wrong. The privacy

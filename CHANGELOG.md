@@ -7,8 +7,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit messages
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), so each entry below
 can be traced to the commits that made it.
 
-Nothing has been released yet: every app is at version 0.1.0 (the build number is the commit
-count). Changes collect under **Unreleased** until the first release is tagged `v0.1.0`.
+Nothing has been released yet: every app is at version 1.0, the first App Store version (the
+build number is the commit count). Changes collect under **Unreleased** until the first release
+is tagged `v1.0`.
 
 ## [Unreleased]
 

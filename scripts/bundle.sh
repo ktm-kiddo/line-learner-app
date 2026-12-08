@@ -34,7 +34,7 @@ cp scripts/assets/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcp
 
 # CFBundleShortVersionString is the version people see; CFBundleVersion must be numeric (it's
 # compared by macOS), so it's the commit count when this is a git checkout.
-VERSION="0.1.0"
+VERSION="1.0"
 BUNDLE_ID="org.linelearner.LineLearner"
 BUILD=$(git rev-list --count HEAD 2>/dev/null || echo "1")
 cat > "$APP/Contents/Info.plist" <<PLIST
