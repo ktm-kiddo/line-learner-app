@@ -293,9 +293,9 @@ enum AudioExporter {
             guard !left.isEmpty, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(left.count)),
                   let data = buffer.floatChannelData else { return }
             buffer.frameLength = AVAudioFrameCount(left.count)
-            left.withUnsafeBufferPointer { memcpy(data[0], $0.baseAddress!, left.count * MemoryLayout<Float>.size) }
+            _ = left.withUnsafeBufferPointer { memcpy(data[0], $0.baseAddress!, left.count * MemoryLayout<Float>.size) }
             if stereo {
-                (right ?? left).withUnsafeBufferPointer { memcpy(data[1], $0.baseAddress!, left.count * MemoryLayout<Float>.size) }
+                _ = (right ?? left).withUnsafeBufferPointer { memcpy(data[1], $0.baseAddress!, left.count * MemoryLayout<Float>.size) }
             }
             try output.write(from: buffer)
         }

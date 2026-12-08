@@ -42,7 +42,9 @@ nonisolated enum AudioEffects {
         engine.connect(shifter, to: engine.mainMixerNode, format: format)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
         try engine.start()
-        player.scheduleFile(input, at: nil, completionHandler: nil)
+        // Queued without waiting: the async form returns only once the file has played, which in
+        // manual rendering is after the loop below, so awaiting it here would never finish.
+        schedule(input, on: player)
         player.play()
 
         guard let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: engine.manualRenderingMaximumFrameCount) else { return }
@@ -56,6 +58,10 @@ nonisolated enum AudioEffects {
         }
         player.stop()
         engine.stop()
+    }
+
+    private static func schedule(_ file: AVAudioFile, on player: AVAudioPlayerNode) {
+        player.scheduleFile(file, at: nil, completionHandler: nil)
     }
 }
 

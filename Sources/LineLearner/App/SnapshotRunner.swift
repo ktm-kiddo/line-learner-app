@@ -547,7 +547,7 @@ enum SnapshotRunner {
             window.setFrame(CGRect(x: -30_000, y: -30_000, width: 1300, height: 860), display: true)
             window.orderFrontRegardless()
             /// The smallest the window's content can be: it must never open or shrink below this.
-            func reportMinimum(_ label: String) {
+            @MainActor func reportMinimum(_ label: String) {
                 let min = controller.sizeThatFits(in: CGSize(width: 1, height: 1))
                 print("layoutcheck min \(label): \(Int(min.width))×\(Int(min.height)), window \(Int(window.contentLayoutRect.width))×\(Int(window.contentLayoutRect.height))")
             }

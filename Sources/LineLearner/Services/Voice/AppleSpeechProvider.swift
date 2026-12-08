@@ -59,7 +59,10 @@ nonisolated struct AppleSpeechProvider: SpeechProvider {
     // MARK: Siri voices
 
     /// Siri's neural voices ("Voice 1"…"Voice 5" in System Settings). They're only visible to
-    /// `NSSpeechSynthesizer`, and only once downloaded in Spoken Content settings.
+    /// `NSSpeechSynthesizer`, and only once downloaded in Spoken Content settings. It's deprecated,
+    /// but still the only public way to them (and all the Mac App Store build has), so its warnings
+    /// are silenced here rather than ignored everywhere.
+    @diagnose(DeprecatedDeclaration, as: ignored)
     static func siriVoices(language: String) -> [VoiceInfo] {
         NSSpeechSynthesizer.availableVoices.compactMap { name -> VoiceInfo? in
             guard isSiriVoice(name.rawValue) else { return nil }
@@ -178,6 +181,8 @@ private nonisolated final class AppleRenderJob: @unchecked Sendable {
 
 /// Renders with `NSSpeechSynthesizer` (the only API that can reach Siri voices), then converts
 /// the AIFF it produces into the same CAF format as other Apple voices, applying pitch if asked.
+/// (Deprecated API on purpose: see `AppleSpeechProvider.siriVoices`.)
+@diagnose(DeprecatedDeclaration, as: ignored)
 @MainActor
 private final class SiriRenderJob: NSObject, NSSpeechSynthesizerDelegate {
     private var continuation: CheckedContinuation<Void, Error>?
