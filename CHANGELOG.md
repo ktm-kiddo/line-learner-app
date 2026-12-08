@@ -14,6 +14,11 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Privacy policy and support online.** The privacy policy and a support page are published at
+  https://ktm-kiddo.github.io/greenroom/ (questions go to that project's GitHub Issues). On iPhone
+  and iPad, Settings → Privacy links to them; on the Mac, the Help menu has **Greenroom Support**
+  and **Privacy Policy**.
+
 - **Paste the Reply** (iPhone/iPad). Under Copy AI Prompt in Add a Script, a button that opens
   the text box (with its Paste button) for the chatbot's reply. Before, the hint said to paste
   the reply "here" with nowhere on the screen to paste it.

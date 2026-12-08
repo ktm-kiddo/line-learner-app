@@ -144,6 +144,11 @@ struct LineLearnerCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Greenroom Tutorial") { model.showTutorial = true }
+            Divider()
+            // The published pages App Store Connect links to (the App Store asks for the privacy
+            // policy to be reachable from inside the app too).
+            Button("Greenroom Support") { NSWorkspace.shared.open(URL(string: "https://ktm-kiddo.github.io/greenroom/")!) }
+            Button("Privacy Policy") { NSWorkspace.shared.open(URL(string: "https://ktm-kiddo.github.io/greenroom/privacy.html")!) }
         }
         CommandGroup(after: .importExport) {
             Button("Prepare All Audio…") { if hasScript { model.showPrepareAudio = true } }

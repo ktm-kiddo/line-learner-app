@@ -1,5 +1,7 @@
 # Greenroom Privacy Policy
 
+_Last updated: 8 December 2026_
+
 Greenroom is an app for learning lines, on iPhone, iPad, Apple Watch and Mac. This policy covers all of them.
 
 ## Nothing is collected
@@ -28,8 +30,20 @@ Your iPhone sends your scripts and their audio straight to your own Apple Watch,
 
 ## Cloud voices (Mac, optional)
 
-On the Mac you can choose to sign in to OpenRouter for cloud voices. Only then, the text of the lines to be read aloud, and a short description of each character's voice, is sent to OpenRouter and the voice provider you picked, to make the audio. Their own privacy policies apply. Your OpenRouter key is kept on your Mac.
+In the copy of Greenroom for the Mac that isn't from the App Store, you can choose to sign in to OpenRouter for cloud voices. (The App Store versions don't offer them.) Only then, the text of the lines to be read aloud, and a short description of each character's voice, is sent to OpenRouter and the voice provider you picked, to make the audio. Their own privacy policies apply. Your OpenRouter key is kept on your Mac.
+
+## Formatting a script with an AI chatbot
+
+*Copy AI Prompt* only copies text to your clipboard. If you paste it into a chatbot, that's between you and the chatbot: Greenroom doesn't send anything to it.
+
+## Children
+
+Greenroom collects no data from anyone, children included.
+
+## Changes
+
+If this policy changes, the new version will be posted here with a new date.
 
 ## Contact
 
-Questions about this policy: CONTACT-EMAIL (fill in before publishing)
+Questions about this policy, or anything else: open an issue at https://github.com/ktm-kiddo/greenroom/issues

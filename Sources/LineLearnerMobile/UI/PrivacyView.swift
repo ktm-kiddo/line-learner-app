@@ -20,6 +20,9 @@ struct PrivacyView: View {
          "Your iPhone sends your scripts and their audio straight to your own Apple Watch, and the watch sends back the controls you press."),
     ]
 
+    /// The published policy and support page (App Store Connect links there too).
+    static let website = URL(string: "https://ktm-kiddo.github.io/greenroom/privacy.html")!
+
     var body: some View {
         Form {
             Group {
@@ -28,6 +31,12 @@ struct PrivacyView: View {
                         Text(section.body)
                     }
                 }
+            }
+            .listRowBackground(model.theme.card)
+            Section {
+                Link("Privacy Policy and Support", destination: Self.website)
+            } footer: {
+                Text("Questions? Ask on Greenroom's support page.")
             }
             .listRowBackground(model.theme.card)
         }
