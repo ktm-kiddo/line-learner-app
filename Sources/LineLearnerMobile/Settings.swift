@@ -45,7 +45,7 @@ final class Settings {
         func value<T>(_ key: String, _ fallback: T) -> T { defaults.object(forKey: key) as? T ?? fallback }
         playbackRate = value("playbackRate", 1.0)
         // Earlier versions had a slider for the gap between lines: keep its nearest preset.
-        pacing = Pacing(rawValue: value("pacing", "")) ?? Pacing.nearest(lineGap: value("lineGap", Pacing.normal.lineGap))
+        pacing = Pacing(rawValue: value("pacing", "")) ?? value("lineGap", Double?.none).map(Pacing.nearest) ?? .normal
         readStageDirections = value("readStageDirections", true)
         readSceneHeadings = value("readSceneHeadings", false)
 

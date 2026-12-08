@@ -58,6 +58,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **Quicker pacing.** Normal now runs at what Snappy was (short gaps between lines, short
+  pauses), Relaxed at what Normal was, and Snappy is quicker still. A choice made with an
+  earlier version's gap slider still lands where it did.
+
 - **The "show my lines as" menu** (all devices but the watch) pictures each choice (Full Text,
   First Letters, Blurred, Hidden) with the same little drawing as the button that opens it,
   instead of unrelated symbols, and no longer carries a line of explanation above the choices.

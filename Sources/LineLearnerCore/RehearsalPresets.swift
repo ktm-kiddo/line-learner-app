@@ -11,29 +11,35 @@ public enum Pacing: String, CaseIterable, Identifiable, Sendable {
     public var summary: String {
         switch self {
         case .relaxed: "Unhurried, with room to breathe between lines and longer to say yours."
-        case .normal: "A natural stage pace."
+        case .normal: "A brisk stage pace: each cue follows quickly on the last."
         case .snappy: "Cues follow straight on, and pauses are short."
         }
     }
 
     /// Seconds between one line and the next.
     public var lineGap: Double {
-        switch self { case .relaxed: 0.5; case .normal: 0.25; case .snappy: 0.08 }
+        switch self { case .relaxed: 0.25; case .normal: 0.08; case .snappy: 0.03 }
     }
 
     /// Scripted "Pause." / "Beat." / "Silence." length, as a share of a natural stage pause.
     public var pauseScale: Double {
-        switch self { case .relaxed: 1.0; case .normal: 0.7; case .snappy: 0.4 }
+        switch self { case .relaxed: 0.7; case .normal: 0.4; case .snappy: 0.28 }
     }
 
     /// In Perform mode, how long you can go quiet before the scene moves on.
     public var silenceTimeout: Double {
-        switch self { case .relaxed: 1.9; case .normal: 1.3; case .snappy: 1.0 }
+        switch self { case .relaxed: 1.3; case .normal: 1.0; case .snappy: 0.85 }
     }
 
     /// The preset closest to a gap between lines chosen by hand, in versions that had a slider.
+    /// Measured against the gaps the presets had then (each is quicker now), so the slider's
+    /// default still becomes Normal.
     public static func nearest(lineGap: Double) -> Pacing {
-        allCases.min { abs($0.lineGap - lineGap) < abs($1.lineGap - lineGap) } ?? .normal
+        allCases.min { abs($0.sliderEraGap - lineGap) < abs($1.sliderEraGap - lineGap) } ?? .normal
+    }
+
+    private var sliderEraGap: Double {
+        switch self { case .relaxed: 0.5; case .normal: 0.25; case .snappy: 0.08 }
     }
 }
 
