@@ -9,20 +9,12 @@ Allow an afternoon for steps 1–6, then 1–3 days for Apple's review.
 
 ---
 
-## 0. Before you start: one decision about espeak-ng
+## 0. The espeak-ng licence (settled)
 
 Kokoro's voices go through **sherpa-onnx**, which has **espeak-ng** compiled in (it turns words
-into pronunciations). espeak-ng is **GPL-3.0**. Greenroom is MIT-licensed and its repo is private,
-so the App Store binary would contain GPL code without its source being offered. Apple's review
-doesn't check this and won't reject the app for it, but it is a licence obligation. The usual
-options:
-
-1. **Make the code public** (the README already calls Greenroom open source) and offer its source
-   under the GPL. Most apps that ship sherpa-onnx do this. It's the simplest fix.
-2. **Replace espeak-ng** with a pronunciation step that isn't GPL. That means real engineering work.
-3. **Ship anyway** and accept the risk. In practice, the risk is a takedown request.
-
-This isn't legal advice. Decide before step 5.
+into pronunciations). espeak-ng is **GPL-3.0**, so the app's source has to be available: it is,
+in the public repository https://github.com/ktm-kiddo/line-learner-app. Keep the repository
+public while the app is on the store.
 
 ---
 
@@ -160,7 +152,6 @@ profile: Profiles → + → Mac App Store Connect → `org.linelearner.LineLearn
 
 ## Checklist
 
-- [ ] espeak-ng licence decision (step 0)
 - [ ] Developer Program active
 - [ ] iCloud on for the App ID (step 1b), and sync tried on two devices through TestFlight
 - [ ] App record created, bundle ID `org.linelearner.LineLearner`
