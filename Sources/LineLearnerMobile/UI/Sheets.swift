@@ -342,6 +342,11 @@ struct SettingsSheet: View {
                     Section("Voices") {
                         VoicesDownloadRow(canDelete: true)
                     }
+                    #if !os(watchOS)
+                    if let sync = model.library.sync {
+                        ICloudSyncSection(sync: sync)
+                    }
+                    #endif
                     Section("Script Text Size") {
                         HStack(spacing: 12) {
                             Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
@@ -408,6 +413,26 @@ extension View {
         #else
         self
         #endif
+    }
+}
+#endif
+
+#if !os(watchOS)
+/// Settings → iCloud: keeping scripts in step with the user's other devices.
+struct ICloudSyncSection: View {
+    @Bindable var sync: ScriptSync
+
+    var body: some View {
+        Section {
+            Toggle("Sync Scripts with iCloud", isOn: $sync.isOn)
+            if let summary = sync.status.summary {
+                Text(summary).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("iCloud")
+        } footer: {
+            Text("Your scripts on every iPhone, iPad and Mac signed in to your iCloud account. Their audio stays on each device.")
+        }
     }
 }
 #endif

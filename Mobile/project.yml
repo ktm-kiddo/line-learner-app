@@ -36,6 +36,14 @@ targets:
         CODE_SIGN_STYLE: Automatic
         # Your team: set it here (regenerating the project keeps it) or under Signing & Capabilities.
         DEVELOPMENT_TEAM: 488D26XKYG
+    # iCloud Documents, for syncing scripts (Settings → iCloud). Automatic signing adds the
+    # capability and the container to the App ID.
+    entitlements:
+      path: LineLearner/LineLearner.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.org.linelearner.LineLearner]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.org.linelearner.LineLearner]
+        com.apple.developer.icloud-services: [CloudDocuments]
     info:
       path: LineLearner/Info.plist
       properties:

@@ -24,6 +24,10 @@ final class Library {
     @ObservationIgnored let audioDirectory: URL
     @ObservationIgnored private var lookups: [UUID: ClipIndex.Lookup] = [:]
     @ObservationIgnored private var pendingSaves: [UUID: Task<Void, Never>] = [:]
+    #if !os(watchOS)
+    /// iCloud sync, in the iPhone and iPad app (not tests, not the watch): told about every save and deletion.
+    @ObservationIgnored var sync: ScriptSync?
+    #endif
 
     nonisolated static let scriptExtension = "linelearner"
     nonisolated static let packageExtension = "linelearnerpack"
@@ -62,6 +66,7 @@ final class Library {
     func update(_ id: UUID, _ change: (inout Script) -> Void) {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return }
         change(&scripts[i])
+        scripts[i].savedAt = .now
         let script = scripts[i]
         let url = scriptURL(id)
         pendingSaves[id]?.cancel()
@@ -69,6 +74,7 @@ final class Library {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             try? Self.encoder.encode(script).write(to: url, options: .atomic)
+            savedHere()
         }
     }
 
@@ -79,7 +85,38 @@ final class Library {
         try? FileManager.default.removeItem(at: scriptURL(id))
         try? FileManager.default.removeItem(at: indexURL(id))
         removeUnusedAudio()
+        #if !os(watchOS)
+        sync?.scriptDeleted(id)
+        #endif
     }
+
+    private func savedHere() {
+        #if !os(watchOS)
+        sync?.scriptSaved()
+        #endif
+    }
+
+    #if !os(watchOS)
+    /// Scripts from iCloud, newer than the copies here (or new here), saved as they are: they keep
+    /// when they were saved, so they don't go straight back up. A script's audio stays with it.
+    func take(_ incoming: [Script]) {
+        for script in incoming {
+            pendingSaves[script.id]?.cancel()
+            try? Self.encoder.encode(script).write(to: scriptURL(script.id), options: .atomic)
+            if let i = scripts.firstIndex(where: { $0.id == script.id }) {
+                scripts[i] = script
+            } else {
+                scripts.insert(script, at: scripts.firstIndex { $0.updatedAt < script.updatedAt } ?? scripts.endIndex)
+            }
+        }
+    }
+
+    /// Encoding and decoding for iCloud sync, which runs them off the main thread: made here,
+    /// outside the main actor, so they aren't isolated to it.
+    nonisolated static func syncCoding() -> (encode: @Sendable (Script) throws -> Data, decode: @Sendable (Data) throws -> Script) {
+        ({ try encoder.encode($0) }, { try decoder.decode(Script.self, from: $0) })
+    }
+    #endif
 
     // MARK: Audio
 
@@ -190,9 +227,11 @@ final class Library {
     func add(_ script: Script) {
         var script = script
         script.updatedAt = .now
+        script.savedAt = .now
         try? Self.encoder.encode(script).write(to: scriptURL(script.id), options: .atomic)
         scripts.removeAll { $0.id == script.id }
         scripts.insert(script, at: 0)
+        savedHere()
     }
 
     // MARK: Importing
@@ -230,8 +269,10 @@ final class Library {
             if script.bookmarks.isEmpty { script.bookmarks = existing.bookmarks }
         }
         script.updatedAt = .now
+        script.savedAt = .now
         pendingSaves[script.id]?.cancel()
         try Self.encoder.encode(script).write(to: scriptURL(script.id), options: .atomic)
+        savedHere()
         // A plain script keeps the audio an earlier package brought: unchanged lines still match it.
         if let index = unpacked.index {
             try Self.encoder.encode(index).write(to: indexURL(script.id), options: .atomic)

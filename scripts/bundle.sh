@@ -129,6 +129,20 @@ if [[ "$LL_APP_STORE" == "1" ]]; then
     cp scripts/assets/AppStore.entitlements "$ENTITLEMENTS"
     /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $APP_ID" \
                             -c "Add :com.apple.developer.team-identifier string $TEAM_ID" "$ENTITLEMENTS"
+    # iCloud, for syncing scripts (Settings → Storage → iCloud), when the profile allows it: an
+    # ad-hoc copy can't carry it (macOS won't open an app claiming iCloud without a profile).
+    if read_profile com.apple.developer.icloud-container-identifiers >/dev/null; then
+      CONTAINER=iCloud.org.linelearner.LineLearner
+      /usr/libexec/PlistBuddy -c "Add :com.apple.developer.icloud-container-identifiers array" \
+                              -c "Add :com.apple.developer.icloud-container-identifiers:0 string $CONTAINER" \
+                              -c "Add :com.apple.developer.ubiquity-container-identifiers array" \
+                              -c "Add :com.apple.developer.ubiquity-container-identifiers:0 string $CONTAINER" \
+                              -c "Add :com.apple.developer.icloud-services array" \
+                              -c "Add :com.apple.developer.icloud-services:0 string CloudDocuments" \
+                              -c "Add :com.apple.developer.icloud-container-environment string Production" "$ENTITLEMENTS"
+    else
+      echo "Note: that profile has no iCloud: this build can't sync scripts. Turn on iCloud for the App ID, then make the profile again." >&2
+    fi
     rm -f "$PROFILE"
   fi
   # A real certificate gets Apple's timestamp; an ad-hoc signature can't have one.

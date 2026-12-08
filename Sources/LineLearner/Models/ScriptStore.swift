@@ -16,6 +16,8 @@ final class ScriptStore {
     /// Deleted this session: a save already on its way to disk must not bring one back.
     @ObservationIgnored private var deleted: Set<UUID> = []
     @ObservationIgnored let directory: URL
+    /// iCloud sync, in the app itself (not test runs): told about every save and deletion.
+    @ObservationIgnored var sync: ScriptSync?
 
     nonisolated static let fileExtension = "linelearner"
 
@@ -51,6 +53,8 @@ final class ScriptStore {
 
     @discardableResult
     func add(_ script: Script) -> Script {
+        var script = script
+        script.savedAt = .now
         scripts.insert(script, at: 0)
         scheduleSave(script, delay: .zero)
         return script
@@ -61,6 +65,7 @@ final class ScriptStore {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return }
         change(&scripts[i])
         if touch { scripts[i].updatedAt = .now }
+        scripts[i].savedAt = .now
         scheduleSave(scripts[i])
     }
 
@@ -71,6 +76,28 @@ final class ScriptStore {
         pendingSaves[id]?.cancel()
         let file = url(for: id)
         if (try? FileManager.default.trashItem(at: file, resultingItemURL: nil)) == nil { try? FileManager.default.removeItem(at: file) }
+        sync?.scriptDeleted(id)
+    }
+
+    /// Scripts from iCloud, newer than the copies here (or new here), saved as they are: they keep
+    /// when they were saved, so they don't go straight back up.
+    func take(_ incoming: [Script]) {
+        for script in incoming {
+            deleted.remove(script.id)
+            pendingSaves[script.id]?.cancel()
+            if let i = scripts.firstIndex(where: { $0.id == script.id }) {
+                scripts[i] = script
+            } else {
+                scripts.insert(script, at: scripts.firstIndex { $0.updatedAt < script.updatedAt } ?? scripts.endIndex)
+            }
+            if let data = try? Self.encoder.encode(script) { try? data.write(to: url(for: script.id), options: .atomic) }
+        }
+    }
+
+    /// Encoding and decoding for iCloud sync, which runs them off the main thread: made here,
+    /// outside the main actor, so they aren't isolated to it.
+    nonisolated static func syncCoding() -> (encode: @Sendable (Script) throws -> Data, decode: @Sendable (Data) throws -> Script) {
+        ({ try encoder.encode($0) }, { try decoder.decode(Script.self, from: $0) })
     }
 
     func duplicate(_ id: UUID) {
@@ -98,7 +125,7 @@ final class ScriptStore {
             guard !Task.isCancelled, !deleted.contains(script.id) else { return }
             await Self.write(script, to: url)
             // Deleted while that write was in flight: take the file away again.
-            if deleted.contains(script.id) { try? FileManager.default.removeItem(at: url) }
+            if deleted.contains(script.id) { try? FileManager.default.removeItem(at: url) } else { sync?.scriptSaved() }
         }
     }
 

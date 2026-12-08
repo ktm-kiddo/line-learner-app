@@ -19,7 +19,7 @@ struct SettingsView: View {
             Tab("Rehearsal", systemImage: "theatermasks", value: Self.rehearsalTab) { RehearsalSettings() }
             Tab("Voices", systemImage: "waveform", value: Self.voicesTab) { VoiceSettings() }
             Tab("Theme", systemImage: "paintpalette", value: Self.themeTab) { ThemeSettings() }
-            Tab("Storage", systemImage: "externaldrive", value: Self.storageTab) { Form { SavedAudioSection() }.formStyle(.grouped) }
+            Tab("Storage", systemImage: "externaldrive", value: Self.storageTab) { Form { ICloudSyncSection(); SavedAudioSection() }.formStyle(.grouped) }
         }
         .frame(width: 600, height: 560)
         .onAppear { if let wanted = model.settingsTab { tab = wanted; model.settingsTab = nil } }
@@ -156,5 +156,28 @@ struct SavedAudioSection: View {
         }
         unused = model.voices.unusedAudio(keeping: model.store.scripts)
         Self.last = (key, perScript, unused)
+    }
+}
+
+/// Settings → Storage → iCloud: keeping scripts in step with the user's other devices. Only in
+/// the app itself (a test run's library has no sync).
+struct ICloudSyncSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let sync = model.store.sync {
+            @Bindable var sync = sync
+            Section {
+                Toggle("Sync scripts with iCloud", isOn: $sync.isOn)
+                if let summary = sync.status.summary {
+                    Text(summary).font(.callout).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("iCloud")
+            } footer: {
+                Text("Your scripts on every Mac, iPhone and iPad signed in to your iCloud account. Their audio stays on each device.")
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }

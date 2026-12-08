@@ -116,6 +116,12 @@ final class AppModel {
         Task { await voices.loadVoices(AppleSpeechProvider.providerID) }
         // Only the app itself: test runs (given a library of their own) share this Mac's cache.
         if storeDirectory == nil {
+            let coding = ScriptStore.syncCoding()
+            store.sync = ScriptSync(library: .init(
+                scripts: { [store] in store.scripts },
+                take: { [store] in store.take($0) },
+                delete: { [weak self] in self?.deleteScript($0) },
+                encode: coding.encode, decode: coding.decode))
             voices.removeClippedSpeedCopies()
             voices.compressOldClips()
         }

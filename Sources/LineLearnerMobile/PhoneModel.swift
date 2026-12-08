@@ -84,6 +84,14 @@ final class PhoneModel {
         interruptions = AudioSession.onInterruption { [weak self] in self?.engine.pause() }
         nowPlaying = NowPlaying(model: self)
         if connectsToWatch {
+            #if !os(watchOS)
+            let coding = Library.syncCoding()
+            library.sync = ScriptSync(library: .init(
+                scripts: { [library] in library.scripts },
+                take: { [library] in library.take($0) },
+                delete: { [weak self] in self?.delete($0) },
+                encode: coding.encode, decode: coding.decode))
+            #endif
             watch = WatchLink(model: self)
             voices.removeClippedSpeedCopies(defaults: defaults)
             compressOldClips(defaults: defaults)

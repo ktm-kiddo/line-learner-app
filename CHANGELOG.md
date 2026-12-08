@@ -14,6 +14,13 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **iCloud sync for scripts.** Turn on **Sync Scripts with iCloud** (iPhone and iPad: Settings;
+  Mac: Settings → Storage) and your scripts appear on every device signed in to the same iCloud
+  account: added, edited and deleted. When the same script was changed on two devices, the later
+  save wins. Audio isn't synced; each device keeps or makes its own. It needs a copy of Greenroom
+  signed for iCloud (the App Store and TestFlight builds), so a Mac copy built with
+  `scripts/bundle.sh` says it can't use iCloud.
+
 - **Time spent rehearsing each script**, in the library (iPhone/iPad) and the Mac's sidebar:
   a small clock with the hours and minutes you've rehearsed it on that device, counting the time a
   rehearsal is playing, in Listen or Perform. It's kept on the device, not in the script, so a

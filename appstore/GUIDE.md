@@ -32,6 +32,23 @@ You need a paid membership ($99 a year) on the Apple Account that owns team `488
 `Mobile/project.yml`). Check at https://developer.apple.com/account → Membership. If you're
 enrolling now, approval can take a day or two.
 
+## 1b. Turn on iCloud for the app (for script sync)
+
+Greenroom syncs scripts through iCloud (a switch in Settings), using the container
+`iCloud.org.linelearner.LineLearner`.
+
+- **iPhone/iPad:** nothing to do by hand. The entitlements are in `Mobile/LineLearner/LineLearner.entitlements`,
+  and Xcode's automatic signing adds the iCloud capability and container to the App ID the first
+  time it signs (step 4). If it asks, let it. You can check under Signing & Capabilities → iCloud:
+  iCloud Documents should be on, with the container ticked.
+- **Mac (later):** at https://developer.apple.com/account/resources/identifiers, open
+  `org.linelearner.LineLearner`, tick **iCloud** (Include CloudKit support is not needed), click
+  **Edit** beside it and choose the same container. Then make the Mac App Store provisioning
+  profile. `scripts/bundle.sh` adds iCloud to the signature only when that profile allows it.
+
+Test sync with TestFlight builds on two devices signed in to the same iCloud account. iCloud
+doesn't sync between the Simulator and real devices reliably.
+
 ## 2. Create the app in App Store Connect
 
 1. Go to https://appstoreconnect.apple.com → **Apps** → **+** → **New App**.
@@ -146,6 +163,7 @@ profile: Profiles → + → Mac App Store Connect → `org.linelearner.LineLearn
 
 - [ ] espeak-ng licence decision (step 0)
 - [ ] Developer Program active
+- [ ] iCloud on for the App ID (step 1b), and sync tried on two devices through TestFlight
 - [ ] App record created, bundle ID `org.linelearner.LineLearner`
 - [ ] App Information, Pricing, App Privacy filled in
 - [ ] Version text pasted and within limits (`./appstore/check-metadata.sh`)
