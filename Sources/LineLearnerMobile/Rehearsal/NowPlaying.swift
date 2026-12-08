@@ -141,7 +141,7 @@ final class NowPlaying {
     // MARK: Artwork
 
     /// The lock screen's square: who's speaking, in their colour (as in the script), or the
-    /// play's masks between lines.
+    /// app's icon between lines.
     private func artwork(for speaker: Speaker?, in script: Script) -> MPMediaItemArtwork? {
         let face: ArtworkFace
         switch speaker {
@@ -149,10 +149,10 @@ final class NowPlaying {
             if let role = script.character(id) {
                 face = .init(key: "c\(role.initials)-\(role.colorIndex)", color: Theme.color(forIndex: role.colorIndex), initials: role.initials, symbol: nil)
             } else {
-                face = .masks
+                face = .appIcon
             }
         case .narrator: face = .init(key: "narrator", color: Color(white: 0.42), initials: nil, symbol: "book.fill")
-        case nil: face = engine.isListening ? .init(key: "you", color: Theme.listening, initials: nil, symbol: "mic.fill") : .masks
+        case nil: face = engine.isListening ? .init(key: "you", color: Theme.listening, initials: nil, symbol: "mic.fill") : .appIcon
         }
         if let artwork, artwork.key == face.key { return artwork.art }
         let renderer = ImageRenderer(content: ArtworkView(face: face).environment(\.colorScheme, .dark))
@@ -196,8 +196,9 @@ private struct ArtworkFace {
     var color: Color
     var initials: String?
     var symbol: String?
+    var isAppIcon = false
 
-    static let masks = ArtworkFace(key: "masks", color: Theme.color(forIndex: 0), initials: nil, symbol: "theatermasks.fill")
+    static let appIcon = ArtworkFace(key: "app", color: .clear, initials: nil, symbol: nil, isAppIcon: true)
 }
 
 /// Full-bleed, since the system rounds the corners itself.
@@ -206,6 +207,14 @@ private struct ArtworkView: View {
     private let side: CGFloat = 600
 
     var body: some View {
+        if face.isAppIcon {
+            AppIconArt().frame(width: side, height: side)
+        } else {
+            speaker
+        }
+    }
+
+    private var speaker: some View {
         ZStack {
             Rectangle().fill(face.color.gradient)
             LinearGradient(colors: [.clear, .black.opacity(0.25)], startPoint: .top, endPoint: .bottom)
@@ -223,6 +232,38 @@ private struct ArtworkView: View {
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
         .frame(width: side, height: side)
+    }
+}
+
+/// Greenroom's icon, full-bleed (the system rounds the corners): the script page on teal, tilted,
+/// with your line highlighted. The same drawing as `scripts/assets/make-ios-icon.swift`.
+private struct AppIconArt: View {
+    var body: some View {
+        Canvas { c, canvas in
+            let k = canvas.width / 1024
+            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+                CGRect(x: x * k, y: y * k, width: w * k, height: h * k)
+            }
+            c.fill(Path(CGRect(origin: .zero, size: canvas)),
+                   with: .linearGradient(Gradient(colors: [Self.color(0x0FA3A3), Self.color(0x0B5D7A)]),
+                                         startPoint: .zero, endPoint: CGPoint(x: canvas.width, y: canvas.height)))
+            c.translateBy(x: canvas.width / 2, y: canvas.height / 2)
+            c.rotate(by: .radians(-0.10))
+            c.translateBy(x: -canvas.width / 2, y: -canvas.height / 2)
+            var page = c
+            page.addFilter(.shadow(color: .black.opacity(0.35), radius: 30 * k, y: 24 * k))
+            page.fill(Path(roundedRect: rect(232, 150, 560, 724), cornerRadius: 44 * k), with: .color(Self.color(0xFFFBF2)))
+            let ink = Self.color(0x1E2A32)
+            for (i, width) in ([300, 420, 360, 440, 380, 250] as [CGFloat]).enumerated() {
+                let y = 240 + CGFloat(i) * 96
+                if i == 2 { c.fill(Path(roundedRect: rect(272, y - 22, 480, 84), cornerRadius: 20 * k), with: .color(Self.color(0xFFD84A))) }
+                c.fill(Path(roundedRect: rect(302, y, width, 40), cornerRadius: 20 * k), with: .color(ink.opacity(i == 2 ? 1 : 0.22)))
+            }
+        }
+    }
+
+    private static func color(_ hex: Int) -> Color {
+        Color(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
 }
 #endif

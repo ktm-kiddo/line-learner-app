@@ -58,6 +58,10 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **The lock screen shows Greenroom's icon** (iPhone/iPad) between lines, the teal script
+  page you see on the home screen, instead of purple theatre masks. Who's speaking still
+  shows in their colour.
+
 - **The page follows the rehearsal again** once you've scrolled back to the line that's
   playing (Mac, iPhone/iPad). It used to wait a few seconds after any scroll of your own, so the
   next line could play off screen; now, if the playing line is in view, the page follows the
