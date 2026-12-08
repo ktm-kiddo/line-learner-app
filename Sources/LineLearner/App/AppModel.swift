@@ -11,6 +11,8 @@ final class AppModel {
     let store: ScriptStore
     let voices: VoiceService
     let engine: RehearsalEngine
+    /// How long you've rehearsed each script on this Mac, for the sidebar.
+    let practice: PracticeTracker
     let preparer: AudioPreparer
     let previewPlayer = ClipPlayer()
     let localModels = LocalModels()
@@ -93,7 +95,14 @@ final class AppModel {
         self.settings = settings
         self.store = store
         self.voices = voices
-        self.engine = RehearsalEngine(store: store, voices: voices, settings: settings)
+        let engine = RehearsalEngine(store: store, voices: voices, settings: settings)
+        self.engine = engine
+        // Beside the library (a test run's own library keeps its own).
+        let practiceURL = store.directory.appendingPathComponent("practice.json")
+        practice = PracticeTracker(
+            log: (try? JSONDecoder().decode(PracticeLog.self, from: Data(contentsOf: practiceURL))) ?? PracticeLog(),
+            playing: { [engine] in engine.isActive ? engine.scriptID : nil },
+            save: { log in try? JSONEncoder().encode(log).write(to: practiceURL, options: .atomic) })
         self.preparer = AudioPreparer(voices: voices)
         openRouter.onChange = { [voices] in voices.signInChanged() }
         placesURL = store.directory.appendingPathComponent("places.json")
@@ -232,6 +241,7 @@ final class AppModel {
             selectedScriptID = next?.id
         }
         store.delete(id)
+        practice.forget(id)
         places.lines[id] = nil
         savePlaces()
     }

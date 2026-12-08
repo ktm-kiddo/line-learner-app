@@ -22,7 +22,8 @@ struct LibraryView: View {
             }
             ForEach(scripts) { script in
                 NavigationLink(value: script.id) {
-                    ScriptRow(script: script, hasAudio: model.library.hasAudio(script.id) || model.voices.hasKokoro)
+                    ScriptRow(script: script, hasAudio: model.library.hasAudio(script.id) || model.voices.hasKokoro,
+                              rehearsed: model.practice[script.id])
                 }
                 .swipeActions {
                     Button { deleting = script } label: { Label("Delete", systemImage: "trash") }
@@ -84,6 +85,8 @@ struct LibraryView: View {
 private struct ScriptRow: View {
     let script: Script
     let hasAudio: Bool
+    /// Seconds spent rehearsing it.
+    let rehearsed: TimeInterval
 
     var body: some View {
         let mine = script.characters.filter { script.myCharacterIDs.contains($0.id) }
@@ -98,7 +101,8 @@ private struct ScriptRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                if !mine.isEmpty {
+                let time = PracticeLog.label(rehearsed)
+                if !mine.isEmpty || time != nil {
                     HStack(spacing: 6) {
                         ForEach(mine.prefix(3)) { role in
                             Text(role.displayName)
@@ -106,6 +110,14 @@ private struct ScriptRow: View {
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .foregroundStyle(Theme.color(for: role))
                                 .background(Capsule().fill(Theme.color(for: role).opacity(0.14)))
+                        }
+                        if let time {
+                            Label(time, systemImage: "clock")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .labelStyle(CompactLabel())
+                                .padding(.leading, mine.isEmpty ? 0 : 4)
+                                .accessibilityLabel(PracticeLog.spokenLabel(rehearsed) ?? "")
                         }
                     }
                 }
@@ -116,6 +128,16 @@ private struct ScriptRow: View {
                 .accessibilityLabel(hasAudio ? "Read by natural voices" : "Read by this \(Screen.deviceName)'s built-in voices")
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// An icon and its text, close together.
+private struct CompactLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
     }
 }
 #endif

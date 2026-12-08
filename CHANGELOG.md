@@ -14,6 +14,11 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Added
 
+- **Time spent rehearsing each script**, in the library (iPhone/iPad) and the Mac's sidebar:
+  a small clock with the hours and minutes you've rehearsed it on that device, counting the time a
+  rehearsal is playing, in Listen or Perform. It's kept on the device, not in the script, so a
+  script you send doesn't carry your time with it.
+
 - **Privacy policy and support online.** The privacy policy and a support page are published at
   https://ktm-kiddo.github.io/greenroom/ (questions go to that project's GitHub Issues). On iPhone
   and iPad, Settings → Privacy links to them; on the Mac, the Help menu has **Greenroom Support**

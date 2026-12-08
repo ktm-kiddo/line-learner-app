@@ -122,22 +122,50 @@ private struct Sidebar: View {
 }
 
 private struct ScriptRow: View {
+    @Environment(AppModel.self) private var model
     let script: Script
     var body: some View {
+        let rehearsed = model.practice[script.id]
         HStack(spacing: 10) {
             Poster(script: script)
             VStack(alignment: .leading, spacing: 2) {
                 Text(script.title).font(.headline).lineLimit(1)
-                Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if !script.author.isEmpty {
+                    Text(script.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                let mine = script.characters.filter { script.myCharacterIDs.contains($0.id) }.map(\.displayName)
+                let time = PracticeLog.label(rehearsed)
+                if !mine.isEmpty || time != nil {
+                    HStack(spacing: 6) {
+                        if !mine.isEmpty {
+                            Text("as " + mine.joined(separator: " & ")).lineLimit(1)
+                        }
+                        if let time {
+                            Label(time, systemImage: "clock")
+                                .labelStyle(CompactLabel())
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
+                                .fixedSize()
+                                .help("Time spent rehearsing this script on this Mac")
+                                .accessibilityLabel(PracticeLog.spokenLabel(rehearsed) ?? "")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(.vertical, 3)
     }
+}
 
-    private var summary: String {
-        let mine = script.characters.filter { script.myCharacterIDs.contains($0.id) }.map { $0.displayName }
-        if !mine.isEmpty { return "as " + mine.joined(separator: " & ") }
-        return "\(counted(script.characters.filter(\.isIndividual).count, "character")) · \(counted(script.blocks.filter { $0.kind == .dialogue }.count, "line"))"
+/// An icon and its text, close together.
+private struct CompactLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
     }
 }
 

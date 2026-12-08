@@ -12,6 +12,8 @@ final class PhoneModel {
     let library: Library
     let voices: Voices
     let engine: RehearsalEngine
+    /// How long you've rehearsed each script on this iPhone, for the library.
+    let practice: PracticeTracker
     /// Kokoro's voices: downloading them, and whether they're here.
     let kokoro: KokoroInstaller
 
@@ -75,6 +77,9 @@ final class PhoneModel {
             engine.replan()
         }
         engine.onCursorMove = { [settings] scriptID, blockID in settings.setLastLine(blockID, in: scriptID) }
+        practice = PracticeTracker(log: settings.practiceLog,
+                                   playing: { [engine] in engine.isActive ? engine.scriptID : nil },
+                                   save: { [settings] in settings.practiceLog = $0 })
         // A phone call or an alarm: pause, so the rehearsal doesn't carry on unheard.
         interruptions = AudioSession.onInterruption { [weak self] in self?.engine.pause() }
         nowPlaying = NowPlaying(model: self)
@@ -346,6 +351,7 @@ final class PhoneModel {
         if preparing?.scriptID == scriptID { stopPreparing() }
         voices.removePrepared(scriptID)
         library.delete(scriptID)
+        practice.forget(scriptID)
     }
 
     // MARK: Preparing a whole script

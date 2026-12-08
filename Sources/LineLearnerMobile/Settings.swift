@@ -81,4 +81,10 @@ final class Settings {
         all[scriptID.uuidString] = blockID.uuidString
         defaults.set(all, forKey: "lastLine")
     }
+
+    /// How long you've rehearsed each script here (see `PracticeTracker`).
+    var practiceLog: PracticeLog {
+        get { defaults.data(forKey: "practiceLog").flatMap { try? JSONDecoder().decode(PracticeLog.self, from: $0) } ?? PracticeLog() }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "practiceLog") }
+    }
 }
