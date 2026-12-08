@@ -116,6 +116,13 @@ final class Library {
     }
     @ObservationIgnored private var measuredAudio: (version: Int, bytes: Int64)?
 
+    /// Room taken by everything here: the audio, and the scripts with their clip lists (small,
+    /// and few, so measured each time).
+    var storageBytes: Int64 {
+        let files = (try? FileManager.default.contentsOfDirectory(at: scriptsDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return audioBytes + files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
     /// Deletes clips no script refers to any more: left by a deleted script, or by an older copy
     /// of one that was shared again.
     func removeUnusedAudio() {

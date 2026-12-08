@@ -45,9 +45,12 @@ struct LibraryView: View {
             if !scripts.isEmpty {
                 Section {
                 } footer: {
-                    let audio = model.library.audioBytes
-                    Text("Add a script with +: a PDF or other file, a scan of the pages, or pasted text."
-                         + (audio > 0 ? " Audio that came with scripts: \(ByteCountFormatter.string(fromByteCount: audio, countStyle: .file))." : ""))
+                    // How much room the scripts and their audio take here.
+                    Text(ByteCountFormatter.string(fromByteCount: model.library.storageBytes, countStyle: .file))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Scripts and audio take \(ByteCountFormatter.string(fromByteCount: model.library.storageBytes, countStyle: .file))")
                 }
             }
         }

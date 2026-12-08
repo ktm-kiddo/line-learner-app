@@ -58,6 +58,9 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **The library's footer** (iPhone/iPad) is just a small line with how much room the scripts
+  and their audio take, in place of a paragraph on adding scripts.
+
 - **A tidier library** (iPhone/iPad). Each script shows its title, its author and who you're
   playing, without the count of acts, scenes and characters.
 
