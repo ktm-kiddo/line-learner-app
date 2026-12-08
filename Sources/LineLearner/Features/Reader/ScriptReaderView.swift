@@ -51,17 +51,25 @@ struct ScriptReaderView: View {
             }
             .onScrollPhaseChange { _, phase in
                 // Only the reader's own scrolling: following the current line is `.animating`.
-                if phase == .interacting || phase == .decelerating || phase == .tracking { tracker.userScrolled() }
+                let yours = phase == .interacting || phase == .decelerating || phase == .tracking
+                if yours { tracker.userScrolled() }
+                tracker.isScrolling = yours
             }
             .onDisappear {
                 tracker.cancelPending()
                 model.currentLineIsAbove = nil
             }
-            .onChange(of: engine.currentBlockID) { _, id in
+            .onChange(of: engine.currentBlockID) { old, id in
                 updateCurrentLineButton()
                 // Follows the rehearsal, unless you're reading somewhere else: then the Current
                 // Line button brings you back, and following resumes after a while untouched.
-                guard let id, !tracker.isReading else { return }
+                guard let id else { return }
+                if tracker.isReading {
+                    // Scrolled by hand, but left the line that was playing in view: you're
+                    // following it by eye, so once the next one would go off screen, follow again.
+                    guard !tracker.isScrolling, let old, tracker.isShowing(old), !tracker.isShowing(id) else { return }
+                    tracker.resumeFollowing()
+                }
                 withAnimation(.smooth(duration: 0.45)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.38)) }
             }
             .onAppear {
@@ -109,6 +117,11 @@ final class ScrollTracker {
 
     func userScrolled() { lastUserScroll = Date() }
     func resumeFollowing() { lastUserScroll = .distantPast }
+    /// Your fingers are on the trackpad, or the page is still coasting from a flick.
+    var isScrolling = false
+
+    /// Whether a line is on screen.
+    func isShowing(_ id: UUID) -> Bool { visibleIDs.contains(id) }
 
     func visible(_ ids: [UUID], in script: Script) {
         index(script)

@@ -58,6 +58,11 @@ count). Changes collect under **Unreleased** until the first release is tagged `
 
 ### Changed
 
+- **The page follows the rehearsal again** once you've scrolled back to the line that's
+  playing (Mac, iPhone/iPad). It used to wait a few seconds after any scroll of your own, so the
+  next line could play off screen; now, if the playing line is in view, the page follows the
+  next one as soon as it would go out of sight.
+
 - **Quicker pacing.** Normal now runs at what Snappy was (short gaps between lines, short
   pauses), Relaxed at what Normal was, and Snappy is quicker still. A choice made with an
   earlier version's gap slider still lands where it did.

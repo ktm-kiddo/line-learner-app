@@ -93,7 +93,9 @@ struct ScriptView: View {
                 }
                 .onScrollPhaseChange { _, phase in
                     // Only your own scrolling: following the current line is `.animating`.
-                    if phase == .interacting || phase == .decelerating || phase == .tracking { reading.userScrolled() }
+                    let yours = phase == .interacting || phase == .decelerating || phase == .tracking
+                    if yours { reading.userScrolled() }
+                    reading.isScrolling = yours
                 }
                 .task {
                     // Reopen at the line you were on. A lazy page isn't laid out yet when it
@@ -191,10 +193,17 @@ private struct FollowAlong: View {
             if edge != nil { guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return } }
             jumpEdge = edge
         }
-        .onChange(of: engine.currentBlockID) { _, id in
+        .onChange(of: engine.currentBlockID) { old, id in
             // Follows the rehearsal, unless you're reading somewhere else: then the Current
             // Line button brings you back, and following resumes after a while untouched.
-            guard let id, engine.scriptID == script.id, !reading.isReading else { return }
+            guard let id, engine.scriptID == script.id else { return }
+            if reading.isReading {
+                // Scrolled by hand, but left the line that was playing in view: you're following
+                // it by eye, so once the next one would go off screen, the page follows again.
+                guard !reading.isScrolling, let old, onScreen.blocks.contains(old),
+                      !onScreen.blocks.contains(id) else { return }
+                reading.resumeFollowing()
+            }
             withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
         }
         .onChange(of: model.scrollTarget) { _, id in
@@ -339,6 +348,8 @@ private struct TitleHeader: View {
 final class ReadingClock {
     static let followPause: TimeInterval = 5
     private var lastUserScroll = Date.distantPast
+    /// Your finger's on the page, or it's still coasting from a flick.
+    var isScrolling = false
     var isReading: Bool { Date().timeIntervalSince(lastUserScroll) < Self.followPause }
     func userScrolled() { lastUserScroll = Date() }
     func resumeFollowing() { lastUserScroll = .distantPast }
