@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1B23BA5BB203E15435BB3EA0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 10CB29DEECCCDE2DEA23CD6D /* PrivacyInfo.xcprivacy */; };
+		20FADECE4E071E233158F861 /* AppStoreScreenshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EC32F092F6E5611F3786F0F /* AppStoreScreenshots.swift */; };
 		3F668C766ED17A66CD65B6A7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 60FEFB93EC5BA5799A43BC66 /* PrivacyInfo.xcprivacy */; };
 		3FAE18B746B936C206F2E650 /* TourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBA9308C68482137C0301AD /* TourTests.swift */; };
 		47CFB8B9A948DB4266F18CA7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 564DB33C08A00DA83EBDAD74 /* Assets.xcassets */; };
@@ -56,6 +57,7 @@
 
 /* Begin PBXFileReference section */
 		089FFD4E429D9AB16F8920DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0EC32F092F6E5611F3786F0F /* AppStoreScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshots.swift; sourceTree = "<group>"; };
 		10CB29DEECCCDE2DEA23CD6D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		168B9214BE7344912FBBC4C8 /* LineLearnerWatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LineLearnerWatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLineTests.swift; sourceTree = "<group>"; };
@@ -143,6 +145,7 @@
 		CE054371C85AF9D043983F89 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				0EC32F092F6E5611F3786F0F /* AppStoreScreenshots.swift */,
 				2D5D8F650C9B5D13280DDB78 /* CurrentLineTests.swift */,
 				568E9E5AEC92AC14AB2AFA51 /* EventSynthesis.h */,
 				A8D86875E171CA34E4D4CAF1 /* EventSynthesis.m */,
@@ -318,6 +321,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				20FADECE4E071E233158F861 /* AppStoreScreenshots.swift in Sources */,
 				4EB04AAA8681733D212B8B45 /* CurrentLineTests.swift in Sources */,
 				A44BDBB8D23937BFA5E37030 /* EventSynthesis.m in Sources */,
 				EDFE128B85D3D5F9F620B4A9 /* ThemeTests.swift in Sources */,
